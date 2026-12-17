@@ -1,0 +1,296 @@
+// Adapted from the shadcn dashboard-01 data table
+import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  getCoreRowModel,
+  getFilteredRowModel,
+  getSortedRowModel,
+  getPaginationRowModel,
+  useReactTable,
+  flexRender,
+  type ColumnDef,
+} from "@tanstack/react-table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Columns3,
+  Download,
+  ChevronRight,
+  ChevronLeft,
+  Search,
+} from "@/components/ui/icons";
+import { B, Empty, Input, Panel } from "./common";
+import { type Row } from "@/entities/model";
+import Papa from "papaparse";
+export type Cols = Record<
+  string,
+  string | [(r: Row) => ReactNode, ((r: Row) => string | number)?]
+>;
+export function Grid({
+  rows,
+  cols,
+  bulk,
+  compact = false,
+  tools,
+  actions,
+  filterCount,
+}: {
+  rows: Row[];
+  cols: Cols;
+  bulk?: (sel: Row[]) => ReactNode;
+  compact?: boolean;
+  tools?: ReactNode;
+  actions?: ReactNode;
+  filterCount?: number;
+}) {
+  const [settings, show] = useState(false);
+  const mobile = useIsMobile();
+  const [full, setFull] = useState(false);
+  const [expanded, setExpanded] = useState<string>();
+  const columns: ColumnDef<Row>[] = Object.entries(cols).map(([title, x]) => ({
+    id: title,
+    header: title,
+    accessorFn: (r) => (typeof x === "string" ? r[x] : (x[1]?.(r) ?? "")),
+    cell: ({ row }) =>
+      typeof x === "string" ? row.original[x] || "—" : x[0](row.original),
+    enableSorting: typeof x === "string" || !!x[1],
+  }));
+  const table = useReactTable({
+    data: rows,
+    columns,
+    getRowId: (r) => r.id,
+    autoResetPageIndex: false,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: {
+      pagination: { pageSize: compact ? 100 : 12, pageIndex: 0 },
+    },
+  });
+  const pages = table.getPageCount(),
+    page = table.getState().pagination.pageIndex;
+  const folded =
+    mobile && !compact && !full && table.getVisibleLeafColumns().length > 2;
+  useEffect(() => {
+    if (page > 0 && page >= pages) table.firstPage();
+  }, [pages, page, table]);
+  const sel = table.getFilteredSelectedRowModel().rows.map((r) => r.original);
+  function download() {
+    const csv = Papa.unparse(
+      table.getFilteredRowModel().rows.map((r) =>
+        Object.fromEntries(
+          r
+            .getVisibleCells()
+            .filter((c) => c.column.getCanSort())
+            .map((c) => [c.column.id, c.getValue()]),
+        ),
+      ),
+      { escapeFormulae: true, delimiter: ";" },
+    );
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff", csv]));
+    a.download = "Agro.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  return (
+    <div className="stack min-w-0">
+      {!compact && (
+        <div className="row grid-tools">
+          <div className="find">
+            <Search />
+            <Input
+              aria-label="Поиск по таблице"
+              placeholder={mobile ? "Поиск" : "Поиск по таблице"}
+              onChange={(e) => {
+                table.setGlobalFilter(e.target.value);
+                table.firstPage();
+              }}
+            />
+          </div>
+          {tools && (
+            <details className="filters">
+              <summary>Фильтры{filterCount ? " · " + filterCount : ""}</summary>
+              <div className="row">{tools}</div>
+            </details>
+          )}
+          <B variant="outline" title="Колонки" onClick={() => show(true)}>
+            <Columns3 />
+          </B>
+          <B variant="outline" title="Экспорт CSV" onClick={download}>
+            <Download />
+          </B>
+          {actions && <div className="row grid-actions">{actions}</div>}
+          {sel.length > 0 && bulk?.(sel)}
+        </div>
+      )}
+      {settings && (
+        <Panel title="Колонки" close={() => show(false)}>
+          {mobile && (
+            <label className="info">
+              <input
+                type="checkbox"
+                checked={full}
+                onChange={(e) => setFull(e.target.checked)}
+              />{" "}
+              Полная таблица
+            </label>
+          )}
+          {table.getAllColumns().map((c) => (
+            <label key={c.id}>
+              <input
+                type="checkbox"
+                checked={c.getIsVisible()}
+                disabled={
+                  c.getIsVisible() && table.getVisibleLeafColumns().length === 1
+                }
+                onChange={c.getToggleVisibilityHandler()}
+              />{" "}
+              {c.id}
+            </label>
+          ))}
+        </Panel>
+      )}
+      <div className="gridbox">
+        <Table className={folded ? "folded" : undefined}>
+          <TableHeader>
+            {table.getHeaderGroups().map((h) => (
+              <TableRow key={h.id}>
+                {bulk && (
+                  <TableHead className="check-cell">
+                    <input
+                      aria-label="Выбрать страницу"
+                      type="checkbox"
+                      checked={table.getIsAllPageRowsSelected()}
+                      onChange={table.getToggleAllPageRowsSelectedHandler()}
+                    />
+                  </TableHead>
+                )}
+                {h.headers.slice(0, folded ? 2 : undefined).map((c) => (
+                  <TableHead
+                    key={c.id}
+                    title={c.column.getCanSort() ? "Сортировать" : undefined}
+                    onClick={c.column.getToggleSortingHandler()}
+                  >
+                    {c.id}
+                    {c.column.getCanSort() &&
+                      !compact &&
+                      (c.column.getIsSorted()
+                        ? c.column.getIsSorted() === "asc"
+                          ? " ↑"
+                          : " ↓"
+                        : null)}
+                  </TableHead>
+                ))}
+                {folded && (
+                  <TableHead className="check-cell">
+                    <span className="sr-only">Подробности</span>
+                  </TableHead>
+                )}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.map((r) => (
+              <Fragment key={r.id}>
+                <TableRow>
+                  {bulk && (
+                    <TableCell>
+                      <input
+                        aria-label="Выбрать строку"
+                        type="checkbox"
+                        checked={r.getIsSelected()}
+                        onChange={r.getToggleSelectedHandler()}
+                      />
+                    </TableCell>
+                  )}
+                  {r
+                    .getVisibleCells()
+                    .slice(0, folded ? 2 : undefined)
+                    .map((c) => (
+                      <TableCell key={c.id}>
+                        {flexRender(c.column.columnDef.cell, c.getContext())}
+                      </TableCell>
+                    ))}
+                  {folded && (
+                    <TableCell>
+                      <B
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Подробности"
+                        aria-expanded={expanded === r.id}
+                        onClick={() =>
+                          setExpanded(expanded === r.id ? undefined : r.id)
+                        }
+                      >
+                        <ChevronRight
+                          className={expanded === r.id ? "rotate-90" : ""}
+                        />
+                      </B>
+                    </TableCell>
+                  )}
+                </TableRow>
+                {folded && expanded === r.id && (
+                  <TableRow>
+                    <TableCell colSpan={bulk ? 4 : 3}>
+                      <dl className="row-fields">
+                        {r
+                          .getVisibleCells()
+                          .slice(2)
+                          .map((c) => (
+                            <div key={c.id}>
+                              <dt>{c.column.id}</dt>
+                              <dd>
+                                {flexRender(
+                                  c.column.columnDef.cell,
+                                  c.getContext(),
+                                )}
+                              </dd>
+                            </div>
+                          ))}
+                      </dl>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      {!table.getRowModel().rows.length && <Empty />}
+      {(!compact || table.getPageCount() > 1) && (
+        <div className="line">
+          <p>Всего {table.getFilteredRowModel().rows.length}</p>
+          <div className="row">
+            <B
+              size="sm"
+              variant="outline"
+              aria-label="Предыдущая страница"
+              disabled={!table.getCanPreviousPage()}
+              onClick={() => table.previousPage()}
+            >
+              <ChevronLeft />
+            </B>
+            {pages ? page + 1 : 0} / {table.getPageCount() || 1}
+            <B
+              size="sm"
+              variant="outline"
+              aria-label="Следующая страница"
+              disabled={!table.getCanNextPage()}
+              onClick={() => table.nextPage()}
+            >
+              <ChevronRight />
+            </B>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

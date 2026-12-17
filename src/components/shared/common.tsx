@@ -1,0 +1,290 @@
+import { useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetHeader,
+} from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { type Row, get } from "@/entities/model";
+import { useDB } from "@/stores/useDB";
+import { useForm, Controller } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormItem, FormLabel } from "@/components/ui/form";
+import { Inbox } from "@/components/ui/icons";
+export { Button as B, Input, Link, useState };
+export function PageActions({
+  desc,
+  children,
+}: {
+  desc?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="line heading">
+      {desc && <p>{desc}</p>}
+      {children}
+    </div>
+  );
+}
+export function Empty() {
+  return (
+    <div className="empty">
+      <Inbox />
+      Нет данных
+    </div>
+  );
+}
+export function Badge({ s }: { s: string }) {
+  return <span className="badge">{s}</span>;
+}
+export function Ref({
+  k,
+  id,
+  label,
+}: {
+  k:
+    | "companies"
+    | "calls"
+    | "campaigns"
+    | "agents"
+    | "tasks"
+    | "opportunities"
+    | "contacts";
+  id: string;
+  label?: ReactNode;
+}) {
+  const r = get(
+    useDB((x) => x.d[k]),
+    id,
+  );
+  return r.id ? (
+    <Link
+      className="ref"
+      to={
+        "/" +
+        k +
+        (["tasks", "contacts", "opportunities"].includes(k) ? "?id=" : "/") +
+        id
+      }
+    >
+      {label || r.name || "К звонку"}
+    </Link>
+  ) : (
+    <>—</>
+  );
+}
+export function Panel({
+  title,
+  close,
+  children,
+  side = false,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  side?: boolean;
+}) {
+  return side ? (
+    <Sheet open onOpenChange={close}>
+      <SheetContent
+        aria-describedby={undefined}
+        className="w-full sm:max-w-xl overflow-y-auto p-5"
+      >
+        <SheetHeader className="p-0">
+          <SheetTitle>{title}</SheetTitle>
+        </SheetHeader>
+        {children}
+      </SheetContent>
+    </Sheet>
+  ) : (
+    <Dialog open onOpenChange={close}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+      >
+        <DialogTitle>{title}</DialogTitle>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+export function useTab() {
+  const [p, set] = useSearchParams();
+  return [
+    Number(p.get("tab")) || 0,
+    (v: number) => {
+      p.set("tab", String(v));
+      set(p);
+    },
+  ] as const;
+}
+export function Switch({
+  items,
+  value,
+  on,
+}: {
+  items: string[];
+  value: number;
+  on: (n: number) => void;
+}) {
+  return (
+    <div className="page-tabs">
+      <Tabs value={String(value)} onValueChange={(x) => on(+x)}>
+        <TabsList variant="line">
+          {items.map((s, i) => (
+            <TabsTrigger key={s} value={String(i)}>
+              {s}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    </div>
+  );
+}
+export type Options = (string | Row)[];
+export type Fields = Record<string, [string, (Options | string)?, boolean?]>;
+export function Select({
+  label,
+  opts,
+  v,
+  on,
+  required = false,
+}: {
+  label: string;
+  opts: Options;
+  v?: string;
+  on: (s: string) => void;
+  required?: boolean;
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={v || ""}
+      onChange={(e) => on(e.target.value)}
+    >
+      <option disabled={required} value="">
+        {label}
+      </option>
+      {opts.map((x) =>
+        typeof x === "string" ? (
+          <option key={x}>{x}</option>
+        ) : (
+          <option key={x.id} value={x.id}>
+            {x.name}
+          </option>
+        ),
+      )}
+    </select>
+  );
+}
+export function Editor({
+  fields,
+  r,
+  submit,
+  children,
+  label = "Сохранить",
+}: {
+  fields: Fields;
+  r: Row;
+  submit: (x: Row) => void;
+  children?: ReactNode | ((v: Row) => ReactNode);
+  label?: string;
+}) {
+  const schema = z.object(
+    Object.fromEntries(
+      Object.entries(fields).map(([k, [, t, opt]]) => [
+        k,
+        z
+          .string()
+          .trim()
+          .refine(
+            (x) =>
+              !x
+                ? !!opt
+                : t === "number"
+                  ? +x > 0 &&
+                    (!["attempts", "lines", "parallel"].includes(k) ||
+                      Number.isInteger(+x))
+                  : t === "email"
+                    ? z.email().safeParse(x).success
+                    : k === "inn"
+                      ? /^([0-9]{10}|[0-9]{12})$/.test(x)
+                      : k === "phone"
+                        ? /^\+?[\d ()-]{10,20}$/.test(x)
+                        : true,
+            "Проверьте значение",
+          ),
+      ]),
+    ),
+  );
+  const form = useForm<Record<string, string>>({
+    defaultValues: Object.fromEntries(
+      Object.keys(fields).map((k) => [k, r[k] || ""]),
+    ),
+    resolver: zodResolver(schema),
+  });
+  const vals = { ...r, ...form.watch() };
+  return (
+    <Form {...form}>
+      <form
+        className="form"
+        onSubmit={form.handleSubmit((data) => {
+          if (data.start && data.end && data.start >= data.end)
+            return form.setError("end", { message: "Позже начала" });
+          submit({ ...r, ...data });
+        })}
+      >
+        {Object.entries(fields).map(([k, [name, t, opt]]) => (
+          <FormItem className={t === "textArea" ? "wide" : ""} key={k}>
+            <label htmlFor={k}>
+              {name}
+              {!opt ? " *" : ""}
+            </label>
+            <Controller
+              control={form.control}
+              name={k}
+              render={({ field }) =>
+                Array.isArray(t) ? (
+                  <Select
+                    required={!opt}
+                    label={name}
+                    v={field.value}
+                    on={field.onChange}
+                    opts={t}
+                  />
+                ) : t === "textArea" ? (
+                  <textarea id={k} {...field} />
+                ) : (
+                  <Input id={k} type={t || "text"} step="any" {...field} />
+                )
+              }
+            />
+            <small className="err">{form.formState.errors[k]?.message}</small>
+          </FormItem>
+        ))}
+        <div className="wide stack">
+          {typeof children === "function" ? children(vals) : children}
+        </div>
+        <Button className="wide">{label}</Button>
+      </form>
+    </Form>
+  );
+}
+export function Info({ data }: { data: Record<string, ReactNode> }) {
+  return (
+    <div>
+      {Object.entries(data).map(([k, v]) => (
+        <div className="line info" key={k}>
+          <p>{k}</p>
+          <div>{v || "—"}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
