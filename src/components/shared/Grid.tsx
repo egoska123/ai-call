@@ -1,5 +1,5 @@
 // Adapted from the shadcn dashboard-01 data table
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useId, useEffect, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   getCoreRowModel,
@@ -37,7 +37,7 @@ export function Grid({
   selection, bulk,
   compact = false,
   tools,
-  actions,
+  actions, onExportJson,
   filterCount, resetFilters, emptyHint, hidden=[], summary, groupBy,
 }: {
   rows: Row[];
@@ -47,11 +47,14 @@ export function Grid({
   compact?: boolean;
   tools?: ReactNode;
   actions?: ReactNode;
+  onExportJson?: (rows: Row[]) => void;
   groupBy?: string;
   hidden?: string[]; summary?: (rows:Row[])=>ReactNode;
   resetFilters?:()=>void; emptyHint?:ReactNode;
   filterCount?: number;
 }) {
+  const filterId = useId();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [settings, show] = useState(false);
   const mobile = useIsMobile();
   const [full, setFull] = useState(false);
@@ -97,6 +100,7 @@ export function Grid({
     if (page > 0 && page >= pages) table.firstPage();
   }, [pages, page, table]);
   const sel = table.getFilteredSelectedRowModel().rows.map((r) => r.original);
+  const visibleRows = () => table.getSortedRowModel().rows.map(r => r.original);
   function download() {
     const csv = Papa.unparse(
       table.getSortedRowModel().rows.map((r) =>
@@ -116,9 +120,9 @@ export function Grid({
     URL.revokeObjectURL(a.href);
   }
   return (
-    <div className="stack min-w-0">
+    <div className="stack min-w-0 data-grid">
       {!compact && (
-        <div className="row grid-tools">
+        <div className="grid-tools">
           <div className="find">
             <Search />
             <Input
@@ -132,23 +136,41 @@ export function Grid({
             />
           </div>
           {tools && (
-            <details className="filters">
-              <summary><SlidersHorizontal size={15}/>Фильтры{filterCount ? " · " + filterCount : ""}</summary>
-              <div className="row">{tools}</div>
-            </details>
+            <B variant="outline" className="filter-toggle" aria-label="Фильтры" title="Фильтры"
+              aria-expanded={filtersOpen} aria-controls={filterId} onClick={() => setFiltersOpen(!filtersOpen)}>
+              <SlidersHorizontal/><span>Фильтры</span>
+              {!!filterCount && <small>{filterCount}</small>}
+            </B>
           )}
-          {!!filterCount&&resetFilters&&<B variant="ghost" size="sm" onClick={()=>{resetFilters();table.firstPage()}}><X/>Сбросить фильтры</B>}
           <span className="table-count">Всего {table.getFilteredRowModel().rows.length}</span>
-          <B variant="outline" aria-label="Колонки" title="Колонки" onClick={() => show(true)}>
-            <Columns3 />
-          </B>
-          <B variant="outline" aria-label="Экспорт CSV" title="Экспорт CSV" onClick={download}>
-            <Download /><span>Экспорт CSV</span>
-          </B>
-          {actions && <div className="row grid-actions">{actions}</div>}
-          {sel.length > 0 && bulk?.(sel)}
+          <div className="grid-commands">
+            <B variant="outline" size="icon" aria-label="Колонки" title="Колонки" onClick={() => show(true)}>
+              <Columns3 />
+            </B>
+            <B variant="outline" className="export-button" aria-label="Экспорт CSV" title="Экспорт CSV" onClick={download}>
+              <Download /><span>Экспорт </span>CSV
+            </B>
+            {onExportJson && (
+              <B variant="outline" className="export-button" aria-label="Экспорт JSON" title="Экспорт JSON"
+                disabled={!table.getFilteredRowModel().rows.length} onClick={() => onExportJson(visibleRows())}>
+                <Download /><span>Экспорт </span>JSON
+              </B>
+            )}
+            {actions}
+          </div>
         </div>
       )}
+      {!compact && tools && (
+        <div id={filterId} className={filtersOpen ? "filter-fields" : undefined} hidden={!filtersOpen && !filterCount}>
+          {filtersOpen && tools}
+          {!!filterCount && resetFilters && (
+            <B variant="ghost" size="sm" onClick={()=>{resetFilters();table.firstPage()}}>
+              <X/>Сбросить фильтры
+            </B>
+          )}
+        </div>
+      )}
+      {!compact && sel.length > 0 && bulk?.(sel)}
       {settings && (
         <Panel aria-label="Колонки" title="Колонки" close={() => show(false)}>
           {mobile && (
@@ -176,7 +198,7 @@ export function Grid({
           ))}
         </Panel>
       )}
-      {summary?.(table.getSortedRowModel().rows.map(r=>r.original))}
+      {summary?.(visibleRows())}
       <div className="gridbox">
         <Table className={folded ? "folded" : undefined}>
           <TableHeader>

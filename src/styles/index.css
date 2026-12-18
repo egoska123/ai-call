@@ -338,20 +338,9 @@ article,
 .page-tabs [data-state="active"] {
   font-weight: 600;
 }
-.grid-actions {
-  margin-left: auto;
-}
 .grid-tools .find {
   flex: 1 1 190px;
   max-width: 360px;
-}
-.grid-tools .filters[open] {
-  order: 1;
-}
-.grid-tools .filters[open] .row {
-  padding: 14px;
-  background: var(--color-muted);
-  border-radius: var(--radius-md);
 }
 .dense {
   --gap: 10px;
@@ -805,14 +794,10 @@ textarea {
     --gap: 16px;
     --pad: 15px;
   }
-  .grid-actions {
-    margin-left: 0;
-  }
   .grid-tools .find {
     max-width: none;
   }
-  .grid-tools,
-  .grid-actions {
+  .grid-tools {
     gap: 6px;
   }
   .grid-tools :is(input, select),
@@ -828,15 +813,8 @@ textarea {
     font-size: 13px;
     width: 100%;
   }
-  .grid-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
   .grid-tools .find {
     flex-basis: 140px;
-  }
-  .grid-actions .page-tabs {
-    width: 100%;
   }
   .form {
     grid-template-columns: minmax(0, 1fr);
@@ -938,18 +916,6 @@ details summary {
 }
 .more[open] > * {
   margin-bottom: 24px;
-}
-.filters summary {
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  width: max-content;
-  border-radius: var(--radius-md);
-}
-.filters[open] {
-  width: 100%;
-}
-.filters[open] .row {
-  margin-top: 12px;
 }
 th[title] {
   cursor: pointer;

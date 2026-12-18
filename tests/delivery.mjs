@@ -26,7 +26,7 @@ try{
  await go('/results?campaign='+draft+'&tab=1')
  await p.getByText(/Результатов пока нет/).waitFor()
  await go('/results?campaign=k0&tab=1')
- await p.locator('.filters summary').click()
+ await p.locator('.filter-toggle').click()
  const stage=p.getByLabel('Этап',{exact:true})
  await choose(stage, 'Будет продавать позже')
  await choose(p.getByLabel('Все записи'), 'На проверке')

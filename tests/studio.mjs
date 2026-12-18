@@ -33,12 +33,12 @@ try {
   assert.equal(await active.getAttribute("aria-pressed"), "true");
   await active.click();
   assert.equal(await rows.count(), count);
-  await page.locator(".filters summary").click();
+  await page.locator(".filter-toggle").click();
   await choose(page.getByLabel("Статус", { exact: true }), "На паузе");
   assert.equal(await page.locator(".status-tile[aria-pressed=true] .tile-band").innerText(), "На паузе");
   await button("Сбросить фильтры").click();
   assert.equal(await rows.count(), count);
-  await page.locator(".filters summary").click();
+  await page.locator(".filter-toggle").click();
   await fits();
   await button("Развернуть меню").click();
   await page.getByText("Телефония и очередь", { exact: true }).waitFor();

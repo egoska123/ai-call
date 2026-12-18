@@ -187,9 +187,6 @@ pre {
 [data-slot="table-cell"] {
   padding: 12px 10px;
 }
-.grid-actions {
-  flex-wrap: wrap;
-}
 .workspace details[open] > summary {
   margin-bottom: 10px;
 }
