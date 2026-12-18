@@ -27,6 +27,9 @@ export function Flow({scenario:s,on,config,paths=[],publish,version,initialTest=
  const answer=x.path[Number(src.source)]?.answer
  return <small className="block">{tool?'Ответ API · '+tool.tool_call_id:answer?'Реплика '+(Number(src.source)+1)+' · «'+answer+'»':'Источник не подтверждён'}</small>
  }
+ const [client,setClient]=useState('')
+ const [sample,updateSample]=useState({simulation:'',answers:'',callback:''})
+ const contacts=useDB(state=>state.d.contacts).filter(t=>cfg.contacts.includes(t.id))
  const decision=decide(cfg,x,'answered')
  const requested=decision.next==='schedule_date'?callbackTime(x.intent,zoned(cfg.zone||'UTC')):undefined
  const events=paths.flatMap(p=>p.path)
@@ -64,7 +67,15 @@ export function Flow({scenario:s,on,config,paths=[],publish,version,initialTest=
  <div className="v-flow">
  {mode?<div className="stack min-w-0">{s.nodes.map((a,i)=><article key={a.id} className={a.id===id?'ring-1':''}><button className="text-left" onClick={()=>select(a.id)}>{i+1}. {a.name}</button><p>{a.text}</p>{s.edges.filter(e=>e.source===a.id).map(e=><button className="text-left ref" key={e.id} onClick={()=>select(on?e.id:e.target)}>{e.label} → {s.nodes.find(b=>b.id===e.target)?.name}</button>)}{on&&i>0&&<button onClick={()=>{const nodes=[...s.nodes];nodes.splice(i,1);nodes.splice(i-1,0,a);update({nodes})}}>↑ Выше</button>}</article>)}</div>:<div className="canvas"><ReactFlow nodes={nodes} onNodesChange={onNodesChange} edges={s.edges.map(e=>({...e,label:e.label+(!on?' · '+events.filter(p=>p.edge===e.id).length:''),selected:e.id===id,markerEnd:{type:MarkerType.ArrowClosed}}))} nodesDraggable={!!on} nodesConnectable={!!on} deleteKeyCode={null} onPaneClick={()=>select('')} onNodeClick={(_,a)=>select(a.id)} onEdgeClick={(_,e)=>select(e.id)} onNodeDragStop={(_,a)=>update({nodes:s.nodes.map(b=>b.id===a.id?{...b,...a.position}:b)})} onConnect={e=>connect(e.source,e.target)} fitView><Background/><Controls/>{innerWidth>960&&<MiniMap/>}</ReactFlow></div>}
  {panel}</div>
- {test&&<article className={initialTest?"order-first":""}><h3>Симуляция · {current?.name||'Завершено'}</h3>{x.path.map((p,i)=><p key={i}>{p.question} → {p.answer}</p>)}{current&&<form className="row" onSubmit={e=>{e.preventDefault();const copy=structuredClone(x);step(cfg,copy,current,answer,x.path.length*5,v.tools,v.knowledge,'test');record(copy);input('')}}><span>{current.text}</span><Input placeholder="Реплика или Поле=значение" value={answer} onChange={e=>input(e.target.value)}/><B>Дальше</B></form>}<h3>Собранные данные</h3>
+ {test&&<article className={initialTest?"order-first":""}><h3>Симуляция · {current?.name||'Завершено'}</h3>{x.path.map((p,i)=><p key={i}>{p.question} → {p.answer}</p>)} {current&&<details><summary>Настроить ответы для теста</summary>
+ <Field label="Взять пример из контакта" options={contacts} value={client} on={id=>{
+ const t=contacts.find(t=>t.id===id);setClient(id)
+ updateSample({simulation:t?.simulation||'',answers:t?.answers||'',callback:t?.callback||''})
+ }}/>
+ <div className="v-fields">{(['simulation','answers','callback'] as const).map((k,i)=><Field key={k} label={['Реплика клиента','Данные позиций','Время перезвона'][i]} value={sample[k]} on={value=>updateSample({...sample,[k]:value})}/>)}</div>
+ <small>Данные для примера вводятся как Поле=значение. Позиции разделяются символом |. Контакт останется без изменений.</small>
+ <Secondary on={()=>input(current.type==='Перезвон'?sample.callback:current.type==='Сбор данных'||current.field?sample.answers:sample.simulation)}>Подставить ответ шага</Secondary></details>}
+ {current&&<form className="row"  onSubmit={e=>{e.preventDefault();const copy=structuredClone(x);step(cfg,copy,current,answer,x.path.length*5,v.tools,v.knowledge,'test');record(copy);input('')}}><span>{current.text}</span><Input placeholder="Реплика или Поле=значение" value={answer} onChange={e=>input(e.target.value)}/><B>Дальше</B></form>}<h3>Собранные данные</h3>
  {cfg.schema.fields.map(f=><p key={f.id}>{f.name} · {String(x.values[f.id]??'—')}{fact(f.id)}</p>)}
  {x.items.map((item,i)=><div key={item.item_id}><b>Позиция {i+1}</b>{cfg.schema.groups.find(g=>g.id===item.group)?.fields.map(f=><p key={f.id}>{f.name} · {String(item.values[f.id]??'—')}{fact(item.item_id+f.id)}</p>)}</div>)}
  <p>{current?'Предварительный итог':'Итог'} · {cfg.funnel.find(f=>f.id===decision.stage)?.name||'Без этапа'} · {statusLabel(requested?.issue?'manager_review':decision.next)} · {statusLabel(decision.decision)}</p>

@@ -11,6 +11,7 @@ import {useDB} from '@/stores/useDB'
 type Props={c:CampaignConfig,edit:(fn:(a:CampaignConfig)=>void)=>void}
 export function schemaErrors(c:CampaignConfig){
  const errors:string[]=[]
+ if(new Set(c.schema.groups.map(g=>g.name.trim().toLowerCase())).size!==c.schema.groups.length)errors.push('Названия таблиц повторяются')
  for(const fields of [c.schema.fields,...c.schema.groups.map(g=>g.fields)]){
  if(new Set(fields.map(f=>f.name.trim().toLowerCase())).size!==fields.length)errors.push('Названия полей повторяются')
  for(const f of fields)if(!f.name.trim()||!f.type||f.type==='enum'&&!f.options?.trim()||f.min&&f.max&&+f.min>+f.max)errors.push('Проверьте поле '+f.name)
@@ -24,10 +25,22 @@ export function Schema({c,edit}:Props){
  <Check label="Обязательное" checked={!!f.required} on={v=>edit(()=>f.required=v)}/><Secondary disabled={c.rules.some(r=>r.conditions.some(x=>x.field===f.id))||c.scenario.nodes.some(n=>n.field===f.id)} on={()=>edit(()=>fields.splice(i,1))}>Удалить</Secondary></div></details>)}<Secondary on={()=>edit(()=>fields.push(field()))}>Добавить поле</Secondary></>}
  const example=(fields:SchemaField[])=>Object.fromEntries(fields.map(f=>[f.name,parseValue(f,f.example||'')]))
  const mobile=useIsMobile()
+ const preview=c.schema.groups.length?c.schema.groups.map(g=>({id:g.id,title:g.name,fields:[...c.schema.fields,...g.fields],repeat:true})):[{id:'one',title:'Контакт',fields:c.schema.fields,repeat:false}]
  return <><details key={String(mobile)} open={!mobile}><summary>Что попадёт в таблицу?</summary><p>Пример данных. Общие поля заполняются один раз, каждая позиция занимает отдельную строку.</p>
  {!c.schema.fields.length&&!c.schema.groups.length&&<p>Добавьте первое поле, чтобы увидеть пример.</p>}
- {[c.schema.fields,...c.schema.groups.map(g=>g.fields)].map((fs,i)=>fs.length?<div key={i}><h3>{i?c.schema.groups[i-1].name:'Контакт'}</h3>
- <Grid compact rows={Array.from({length:i?2:1},(_,j)=>({id:String(j),line:String(j+1),...Object.fromEntries(fs.map(f=>[f.id,f.example||(c.scenario.id==='agro'?({Культура:['Пшеница','Ячмень'],Объём:['100','200'],Цена:['15500','12000']} as Record<string,string[]>)[f.name]?.[j]:undefined)||'—']))}))} cols={{'№':'line',...Object.fromEntries(fs.map(f=>[f.name+(f.unit?' · '+f.unit:''),f.id]))}}/></div>:null)}</details><article><h2>Общие данные контакта</h2>{list(c.schema.fields)}</article>{c.schema.groups.map((g,i)=><article key={g.id}><Field label="Повторяющиеся позиции" value={g.name} on={v=>edit(()=>g.name=v)}/>{list(g.fields)}<Secondary disabled={g.fields.some(f=>c.rules.some(r=>r.conditions.some(x=>x.field===f.id)))} on={()=>edit(()=>c.schema.groups.splice(i,1))}>Удалить таблицу</Secondary></article>)}
+ {preview.map(({id,title,fields,repeat})=>{
+ const cols:Record<string,string>={'№':'line'}
+ for(const f of fields){
+ const base=(f.name||'Поле')+(f.unit?' · '+f.unit:'')
+ let key=base
+ for(let i=2;key in cols;i++)key=base+' '+i
+ cols[key]=f.id
+ }
+ const samples:Record<string,string[]>={Культура:['Пшеница','Ячмень'],Объём:['100','200'],Цена:['15500','12000']}
+ return fields.length?<div key={id}><h3>{title}</h3>
+ <Grid compact cols={cols} rows={Array.from({length:repeat?2:1},(_,i)=>({id:String(i),line:String(i+1),...Object.fromEntries(fields.map(f=>[f.id,f.example||(c.scenario.id==='agro'&&id==='offers'?samples[f.name]?.[i]:undefined)||'—']))}))}/></div>:null
+ })}
+ </details><article><h2>Общие данные контакта</h2>{list(c.schema.fields)}</article>{c.schema.groups.map((g,i)=><article key={g.id}><h2>Повторяемые позиции</h2><Field label="Повторяющиеся позиции" value={g.name} on={v=>edit(()=>g.name=v)}/>{list(g.fields)}<Secondary disabled={g.fields.some(f=>c.rules.some(r=>r.conditions.some(x=>x.field===f.id)))} on={()=>edit(()=>c.schema.groups.splice(i,1))}>Удалить таблицу</Secondary></article>)}
  <Secondary on={()=>edit(()=>c.schema.groups.push({id:uid(),name:'Таблица',fields:[field()]}))}>Добавить таблицу позиций</Secondary>
  <details><summary>Пример и структура JSON</summary><pre>{JSON.stringify({...example(c.schema.fields),...Object.fromEntries(c.schema.groups.map(g=>[g.name,[example(g.fields)]]))},null,2)}</pre><pre>{JSON.stringify(c.schema,null,2)}</pre></details></>
 }
@@ -51,17 +64,18 @@ export function Rules({c,edit}:Props){
  return <article key={item.item_id}><b>{g.name} · {i}</b><div className="v-fields">{fields}</div></article>
  }))}</>
  const matched:string[]=[]
- const result=decide(c,x,'answered',matched)
- const fields=[{id:'intent',name:'Намерение'},{id:'technical',name:'Технический результат'},{id:'refusal',name:'Отказ'},...c.schema.fields,...c.schema.groups.flatMap(g=>g.fields)]
- return <><h2>Этапы воронки</h2>{c.funnel.map((f,i)=><div className="row" key={f.id}><Field label="Название" value={f.name} on={v=>edit(()=>f.name=v)}/><Field label="Цвет" type="color" value={f.color} on={v=>edit(()=>f.color=v)}/><Field label="Условие" value={f.condition} on={v=>edit(()=>f.condition=v)}/><Field label="Описание" value={f.description} on={v=>edit(()=>f.description=v)}/><Field label="Действие" options={choices(['complete','schedule_date','retry','manager_review','callback_evening'])} value={f.action} on={v=>edit(()=>Object.assign(f,{action:v}))}/><Check label="Финал" checked={!!f.final} on={v=>edit(()=>f.final=v)}/><Secondary disabled={!i} on={()=>move(c.funnel,i)}>↑</Secondary><Secondary disabled={c.rules.some(r=>r.actions.some(a=>a.value===f.id))} on={()=>edit(()=>c.funnel.splice(i,1))}>Удалить</Secondary></div>)}
+ const [technical,tech]=useState<import('@/entities/voice').Technical>('answered')
+ const result=decide(c,x,technical,matched)
+ const fields=[{id:'intent',name:'Намерение'},{id:'technical',name:'Технический результат'},{id:'refusal',name:'Отказ'},...c.schema.fields,...c.schema.groups.flatMap(g=>g.fields.map(f=>({...f,name:g.name+' · '+f.name})))]
+ return <><h2>Этапы воронки</h2><p>Этап описывает результат разговора. Соединение, следующее действие и отказ учитываются отдельно.</p>{c.funnel.map((f,i)=><div className="row" key={f.id}><Field label="Название" value={f.name} on={v=>edit(()=>f.name=v)}/><Field label="Цвет" type="color" value={f.color} on={v=>edit(()=>f.color=v)}/><Field label="Условие" value={f.condition} on={v=>edit(()=>f.condition=v)}/><Field label="Описание" value={f.description} on={v=>edit(()=>f.description=v)}/><Field label="Действие" options={choices(['complete','schedule_date','retry','manager_review','callback_evening'])} value={f.action} on={v=>edit(()=>Object.assign(f,{action:v}))}/><Check label="Финал" checked={!!f.final} on={v=>edit(()=>f.final=v)}/><Secondary disabled={!i} on={()=>move(c.funnel,i)}>↑</Secondary><Secondary disabled={c.rules.some(r=>r.actions.some(a=>a.value===f.id))} on={()=>edit(()=>c.funnel.splice(i,1))}>Удалить</Secondary></div>)}
  <Secondary on={()=>edit(()=>c.funnel.push({id:uid(),name:'Новый этап',color:'#2563eb'}))}>Добавить этап</Secondary>
  <h2>Правила</h2><p>Чем больше приоритет, тем раньше проверяется правило. При равенстве важен порядок в списке. «Иначе» применяется последним. Запрет звонков имеет приоритет.</p>{c.rules.map((r,i)=><article key={r.id}><div className="row"><b>{r.conditions.length?'Если':'Иначе'}</b><Field label="Приоритет" type="number" value={r.priority} on={v=>edit(()=>r.priority=+v)}/><Field label="Связь" options={[{id:'AND',name:'Все условия'},{id:'OR',name:'Хотя бы одно условие'}]} value={r.join} on={v=>edit(()=>r.join=v==='AND'?'AND':'OR')}/><Secondary disabled={!i} on={()=>move(c.rules,i)}>↑</Secondary><Secondary on={()=>edit(()=>c.rules.splice(i,1))}>Удалить правило</Secondary></div>
- {r.conditions.map((p,j)=><div className="row" key={j}><Field label="Поле" options={fields} value={p.field} on={v=>edit(()=>p.field=v)}/>{c.schema.groups.some(g=>g.fields.some(f=>f.id===p.field))&&<Field label="Строки" options={['Хотя бы одна','Все']} value={p.mode} on={v=>edit(()=>p.mode=v)}/>}<Field label="Сравнение" options={['=','≠','>','<','содержит','заполнено','пусто']} value={p.op} on={v=>edit(()=>p.op=v)}/><Field label="Значение" value={p.value} on={v=>edit(()=>p.value=v)}/><Secondary on={()=>edit(()=>r.conditions.splice(j,1))}>×</Secondary></div>)}
+ {r.conditions.map((p,j)=><div className="row" key={j}><Field label="Поле" options={fields} value={p.field} on={v=>edit(()=>{p.field=v;p.value=''})}/>{c.schema.groups.some(g=>g.fields.some(f=>f.id===p.field))&&<Field label="Строки" options={['Хотя бы одна','Все']} value={p.mode||'Хотя бы одна'} on={v=>edit(()=>p.mode=v)}/>}<Field label="Сравнение" options={['=','≠','>','<','содержит','заполнено','пусто']} value={p.op} on={v=>edit(()=>p.op=v)}/><Field label="Значение" options={p.field==='technical'?choices(['queued','dialing','ringing','answered','busy','no_answer','rejected','failed']):p.field==='refusal'?choices(['active','refused_non_target','refused_do_not_call']):undefined} value={p.value} on={v=>edit(()=>p.value=v)}/><Secondary on={()=>edit(()=>r.conditions.splice(j,1))}>×</Secondary></div>)}
  <Secondary on={()=>edit(()=>r.conditions.push({field:'intent',op:'содержит',value:''}))}>Добавить условие</Secondary>
  {r.actions.map((a,j)=><div key={j} className="row"><Field label="То" options={['Этап','Повтор','Перезвон','Проверка','Нецелевой','Запретить звонки','Завершить','API']} value={a.kind} on={v=>edit(()=>{a.kind=v;a.value=''})}/>{['Этап','API'].includes(a.kind)&&<Field label="Назначить" options={a.kind==='API'?tools.filter(t=>c.tools.includes(t.id)):c.funnel} value={a.value} on={v=>edit(()=>a.value=v)}/>}<Secondary on={()=>edit(()=>r.actions.splice(j,1))}>×</Secondary></div>)}
  <Secondary on={()=>edit(()=>r.actions.push({kind:'Проверка',value:''}))}>Добавить действие</Secondary></article>)}
  <Secondary on={()=>edit(()=>c.rules.push({id:uid(),join:'AND',priority:1,conditions:[],actions:[{kind:'Проверка',value:''}]}))}>Добавить правило</Secondary>
- <article><h2>Проверить правила</h2><p>Пробный ответ без звонка и отправки запросов. Пустые позиции пропускаются.</p><Field label="Тест намерения" value={intent} on={set}/>{examples}
+ <article><h2>Проверить правила</h2><p>Пробный ответ без звонка и отправки запросов. Пустые позиции пропускаются.</p><Field label="Исход тестового звонка" options={choices(['answered','busy','no_answer','rejected','failed'])} value={technical} on={v=>tech((v||'answered') as typeof technical)}/><Field label="Тест намерения"  value={intent} on={set}/>{examples}
  <p>Подходящие правила по порядку применения · {matched.map(id=>'№ '+(1+c.rules.findIndex(r=>r.id===id))).join(', ')||'нет'}</p>
  {matched.map((id,i)=>{
  const rule=c.rules.find(r=>r.id===id)!
@@ -69,5 +83,5 @@ export function Rules({c,edit}:Props){
  })}
  {result.decision==='refused_do_not_call'&&<p>Запрет звонков отменяет дальнейшие попытки независимо от приоритета.</p>}
  {matched.length>1&&<p>Совпали несколько условий. Проверьте приоритет первого правила.</p>}
- <b>Этап · {c.funnel.find(f=>f.id===result.stage)?.name||'Без этапа'}</b><p>{label(result.next)} · {label(result.decision)}</p></article></>
+ <small>Соединение · {label(technical)}</small><b>Этап · {c.funnel.find(f=>f.id===result.stage)?.name||'Без этапа'}</b><p>{label(result.next)} · {label(result.decision)}</p></article></>
 }

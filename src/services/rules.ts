@@ -1,3 +1,4 @@
+import type {ItemMapping,ToolCall as ApiResult} from '@/entities/voice'
 import type {BusinessRule,CampaignConfig,Scenario,SchemaField,Values,ScenarioExecution,Technical,Next,Decision,ToolCall,ScenarioNode} from '@/entities/voice'
 import {uid,type Row} from '@/entities/model'
 export function inspect(s:Scenario,c?:CampaignConfig){
@@ -60,7 +61,7 @@ export function decide(c:CampaignConfig,x:ScenarioExecution,technical:Technical,
  return !r.conditions.length||r.conditions[r.join==='AND'?'every':'some'](check)
  }
  const rules=[...c.rules].sort((a,b)=>Number(!a.conditions.length)-Number(!b.conditions.length)||b.priority-a.priority)
- if(matched)matched.push(...rules.filter(r=>r.conditions.length&&matches(r)).map(r=>r.id))
+ if(matched)matched.push(...rules.filter(r=>r.conditions.length&&(technical==='answered'||r.conditions.some(p=>p.field==='technical'))&&matches(r)).map(r=>r.id))
  const actions=rules.find(matches)?.actions||[]
  for(const a of actions){
  if(a.kind==='Этап')stage=a.value
@@ -72,9 +73,9 @@ export function decide(c:CampaignConfig,x:ScenarioExecution,technical:Technical,
  if(a.kind==='API'&&c.tools.includes(a.value))tool=a.value
  }
  const selected=c.funnel.find(f=>stage?f.id===stage:f.condition&&intent.includes(f.condition.toLowerCase()))
- if(selected){stage=selected.id;if(selected.action)next=selected.action}
+ if(selected){stage=selected.id;if(selected.action&&!actions.some(a=>['Перезвон','Повтор','Проверка','Завершить'].includes(a.kind)))next=selected.action}
  const types=x.path.map(p=>c.scenario.nodes.find(n=>n.id===p.node)?.type)
- if(types.includes('Перезвон'))next='schedule_date'
+ if(types.includes('Перезвон')&&!actions.some(a=>['Завершить','Проверка'].includes(a.kind)))next='schedule_date'
  if(types.includes('Передача человеку'))next='manager_review'
  if(types.includes('Отказ')&&decision==='active')next='manager_review'
  if(technical!=='answered'){
@@ -82,8 +83,12 @@ export function decide(c:CampaignConfig,x:ScenarioExecution,technical:Technical,
  stage='';next=technicalRule?.actions.some(a=>a.kind==='Завершить')?'complete':technicalRule?.actions.some(a=>a.kind==='Проверка')?'manager_review':'retry'
  decision='active';tool=''
  }
- if(/не интересно|отказываюсь|не устраивает/.test(intent)&&decision==='active')next='manager_review'
- if(ban||technical==='answered'&&(rules.some(r=>r.conditions.length&&r.actions.some(a=>a.kind==='Запретить звонки')&&matches(r))||actions.some(a=>a.kind==='Запретить звонки'))){decision='refused_do_not_call';stage='';tool=''}
+ if(technical==='answered'&&stage==='agro3'&&c.scenario.id==='agro'&&(!/вечер/.test(intent)||monthMention(intent))){
+ stage=c.funnel.find(f=>f.id==='agro2')?.id||''
+ if(next!=='manager_review')next='schedule_date'
+ }
+ if(technical==='answered'&&/не интересно|отказываюсь|не устраивает/.test(intent)&&decision==='active')next='manager_review'
+ if(technical==='answered'&&(ban||rules.some(r=>r.conditions.length&&r.actions.some(a=>a.kind==='Запретить звонки')&&matches(r))||actions.some(a=>a.kind==='Запретить звонки'))){decision='refused_do_not_call';stage='';tool=''}
  if(decision!=='active')next='complete'
  return {stage,next,decision,tool}
 }
@@ -96,13 +101,16 @@ export function bindInputs(tool:Row,c:CampaignConfig,x:ScenarioExecution){
  }))
  return {...tool,parameters:JSON.stringify(values)}
 }
+function monthMention(intent:string){
+ return intent.match(/(?:^|\s)(январ[ьея]|феврал[ьея]|март[ае]?|апрел[ьея]|ма[йея]|июн[ьея]|июл[ьея]|август[ае]?|сентябр[ьея]|октябр[ьея]|ноябр[ьея]|декабр[ьея])(?=$|[\s.,!?])/i)?.[1]
+}
 export function callbackTime(intent:string,now:string){
  const exact=intent.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/)?.[0]
  if(exact&&exact>now){
    const timestamp=Date.parse(exact+'Z')
    if(Number.isFinite(timestamp)&&new Date(timestamp).toISOString().slice(0,16)===exact)return {due:exact}
  }
- const month=intent.match(/(?:^|\s)(январ[ьея]|феврал[ьея]|март[ае]?|апрел[ьея]|ма[йея]|июн[ьея]|июл[ьея]|август[ае]?|сентябр[ьея]|октябр[ьея]|ноябр[ьея]|декабр[ьея])(?=$|[\s.,!?])/i)?.[1]
+ const month=monthMention(intent)
  return {issue:month?'«'+month+'» · уточнить день и время':'Уточнить дату и время'}
 }
 export function operationId(raw:string){
@@ -117,6 +125,31 @@ export function mockApi(t:Row,key:string,duplicate=false):ToolCall{
  const missing=write&&status>=200&&status<300&&!operationId(t.response)
  return {tool_call_id:uid(),time:0,parameters:t.parameters||'',tool:t.id,status:missing?422:status,ms,key:write?key:undefined,response:status>=400?status===409?'Conflict':status===408?'Таймаут':'Ошибка запроса':t.response||'{}'}
 }
+export function applyResponse(tool:Row,call:ApiResult,c:CampaignConfig,x:ScenarioExecution,index:number){
+ if(call.status>=400||(!tool.mapping&&!tool.itemMapping))return
+ try{
+ const response=JSON.parse(call.response)
+ const updates:(()=>void)[]=[]
+ function assign(f:SchemaField|undefined,path:string,values:Values,item=''){
+ const value=path?.split('.').reduce((a,k)=>a?.[k],response)
+ if(!f||value==null||typeof value==='object')throw Error()
+ const parsed=parseValue(f,String(value))
+ if(parsed==null||invalid(f,parsed))throw Error()
+ updates.push(()=>{values[f.id]=parsed;x.sources[item+f.id]={source:'api-'+index,quote:String(value)}})
+ }
+ for(const line of (tool.mapping||'').split(/[;\n]/).filter(Boolean)){
+ const [name,path]=line.split('=').map(a=>a.trim())
+ assign(c.schema.fields.find(f=>f.name===name),path,x.values)
+ }
+ for(const map of JSON.parse(tool.itemMapping||'[]') as ItemMapping[]){
+ const g=c.schema.groups.find(g=>g.id===map.group)
+ const item=x.items.filter(i=>i.group===map.group)[map.position-1]
+ if(!item||!g)throw Error()
+ assign(g.fields.find(f=>f.id===map.field),map.path,item.values,item.item_id)
+ }
+ updates.forEach(update=>update())
+ }catch{call.status=422}
+}
 export function step(c:CampaignConfig,x:ScenarioExecution,n:ScenarioNode,answer:string,time:number,tools:Row[],knowledge:Row[],key:string){
  const edges=c.scenario.edges.filter(e=>e.source===n.id)
  let question=n.example||n.text||n.questions||n.goal||n.name
@@ -128,18 +161,7 @@ export function step(c:CampaignConfig,x:ScenarioExecution,n:ScenarioNode,answer:
  if(tool){const k=key+'-'+n.id,call=mockApi(bindInputs(tool,c,x),k,x.tools.some(t=>t.key===k));call.time=time
  const index=x.tools.length
  x.tools.push(call)
- if(call.status<400&&tool.mapping){
- try{
- const response=JSON.parse(call.response)
- for(const line of tool.mapping.split(/[;\n]/)){
- const [name,path]=line.split('=').map(a=>a.trim())
- const f=c.schema.fields.find(f=>f.name===name)
- if(!f||!path)continue
- const value=path.split('.').reduce((a,k)=>a?.[k],response)
- if(value!=null){x.values[f.id]=parseValue(f,String(value));x.sources[f.id]={source:'api-'+index,quote:String(value)}}
- }
- }catch{call.status=422;call.response='Ошибка формата ответа'}
- }
+ applyResponse(tool,call,c,x,index)
  match=call.status>=400?'ошибка':'успех'
  question=(call.ms>1000?'Минуту, уточню данные. ':'')+(call.status===409?'Этот вариант уже недоступен. Уточним замену?':call.status>=400?'Не удалось получить ответ':tool.mode==='Запись'?'Демо · ID операции '+operationId(call.response):tool.name+' · '+call.status)}
  }

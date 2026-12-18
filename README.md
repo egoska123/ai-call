@@ -28,6 +28,7 @@ node tests/api-ux.mjs
 node tests/review.mjs
 node tests/access.mjs
 node tests/delivery.mjs
+node tests/product.mjs
 ~~~
 
 ## Что попробовать

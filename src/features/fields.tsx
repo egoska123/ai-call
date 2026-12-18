@@ -153,11 +153,33 @@ export function Secondary({
   );
 }
 
+export const portraits = [
+ ["#d9e7ff","#482d2b","#ffd2ad","#335bb7"],
+ ["#cdeee6","#272434","#c37b55","#165e60"],
+ ["#ffdfc8","#9e4929","#ffcf9c","#9f3858"],
+ ["#e6dcff","#34324c","#e2a776","#504497"],
+ ["#f6dce9","#513139","#985637","#863464"],
+ ["#dcebec","#946832","#fed2b4","#344e62"]
+].map(([bg,hair,skin,shirt],i)=>{
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+ <rect width="80" height="80" fill="${bg}"/>
+ <path d="${['M17 57V34Q17 7 39 7T63 34V57Z','M21 39Q13 4 41 10Q66 9 58 39Z','M15 55Q7 7 42 8T64 56Z','M20 33V14L32 16Q57 0 61 24L58 39Z','M14 52Q1 39 15 25Q15 6 36 8Q55 0 62 21Q81 39 65 54Z','M19 38Q14 5 41 11Q65 8 59 38Z'][i]}" fill="${hair}"/>
+ <path fill="${shirt}" d="M7 83Q11 59 40 59T73 83"/>
+ <rect x="33" y="46" width="14" height="19" rx="6" fill="${skin}"/>
+ <ellipse cx="40" cy="36" rx="17" ry="20" fill="${skin}"/>
+ <path fill="${hair}" d="${i%2?'M21 32Q28 13 40 21Q54 26 59 16L38 12Q18 14 21 32':'M21 34Q31 32 41 20Q49 30 59 30L53 15L34 12Q22 13 21 34'}"/>
+ <g fill="#292334"><circle cx="33" cy="37" r="1.7"/><circle cx="47" cy="37" r="1.7"/></g>
+ <path d="M36 46Q40 50 44 46" fill="none" stroke="#743a32" stroke-width="1.6" stroke-linecap="round"/>
+ ${i%3===0?'<g stroke="#312d45" stroke-width="1.4" fill="none"><circle cx="32" cy="37" r="6"/><circle cx="48" cy="37" r="6"/><path d="M38 37h4"/></g>':''}</svg>`
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
+})
 export function Avatar({ agent }: { agent: Row }) {
+  const name=agent.name||agent.id||'А'
+  const index=Number(agent.portrait??Array.from(name).reduce((a,c)=>a+c.charCodeAt(0),0))%portraits.length
   return (
     <span className="inline-flex items-center gap-2 font-medium text-foreground">
-      {agent.photo ? (
-        <img className="avatar" alt="" src={agent.photo} />
+      {agent.photo || agent.id ? (
+        <img className="avatar" alt="" src={agent.photo||portraits[index]} />
       ) : (
         <span
           className="avatar"

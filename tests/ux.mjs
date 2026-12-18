@@ -29,7 +29,7 @@ try{
  await page.getByText(/Завершить · Запрет звонков/).waitFor()
  await page.goto(base+'/campaigns/new?step=6')
  await page.getByText('Готовность к запуску').waitFor()
- await page.getByText('Тестовый звонок',{exact:true}).click()
+ await page.getByText('Текстовая симуляция',{exact:true}).click()
  assert(await page.getByText('Запустить кампанию',{exact:true}).isDisabled())
  const ids=[]
  for(const name of ['Первая','Вторая']){

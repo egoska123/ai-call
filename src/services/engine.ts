@@ -1,7 +1,7 @@
 import {date,uid,get,outcomes,type DB,type Row,transcript} from '@/entities/model'
 import type {CampaignConfig,QueueItem,ScenarioExecution,ResultRecord} from '@/entities/voice'
 import {snapshot} from '@/mocks/templates'
-import {step,decide,execution,invalid,mockApi,bindInputs,callbackTime} from './rules'
+import {step,decide,execution,invalid,mockApi,bindInputs,callbackTime,applyResponse} from './rules'
 const clocks=new Map<string,Intl.DateTimeFormat>()
 export function zoned(zone:string,minutes=0){
  if(!clocks.has(zone))clocks.set(zone,new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}))
@@ -43,6 +43,7 @@ export function waitReason(d:DB,q:QueueItem){
  if(![profile.name,...(profile.numbers||'').split(',').map(s=>s.trim())].includes(c.number||profile.name)||!(c.number||profile.name))return 'Исходящий номер недоступен'
  if(!available(d,t,q.campaign))return 'Нет разрешения'
  if(!['Активна','Ожидает перезвонов'].includes(r.status))return r.status
+ if(q.type==='Перезвон'&&(q.due.slice(11,16)<c.start||q.due.slice(11,16)>c.end))return 'Согласуйте время в рабочем окне'
  if(q.due>zoned(c.zone))return 'Назначено'
  const hour=zoned(c.zone).slice(11)
  if(hour<c.start||hour>c.end)return 'Вне рабочего окна · '+c.start+'–'+c.end+' · '+c.zone
@@ -67,7 +68,7 @@ export function finish(d:DB,r:Row){
  if(x.post==='done')return
  if(x.technical==='dialing'||x.technical==='ringing')x.technical='rejected'
  const result=decide(c,x,x.technical),errors:string[]=[]
- if(result.tool){const tool=s.tools.find(t=>t.id===result.tool);if(tool&&!x.tools.some(t=>t.key===r.id))x.tools.push(mockApi(bindInputs(tool,c,x),r.id))}
+ if(result.tool){const tool=s.tools.find(t=>t.id===result.tool);if(tool&&!x.tools.some(t=>t.key===r.id)){const call=mockApi(bindInputs(tool,c,x),r.id);applyResponse(tool,call,c,x,x.tools.length);x.tools.push(call)}}
  for(const f of c.schema.fields)if(invalid(f,x.values[f.id]))errors.push(f.name)
  for(const i of x.items)for(const f of c.schema.groups.find(g=>g.id===i.group)?.fields||[])if(invalid(f,i.values[f.id]))errors.push(f.name)
  if(x.tools.some(t=>t.status>=400))errors.push('Ошибка API')
@@ -89,7 +90,7 @@ export function finish(d:DB,r:Row){
  if(!v.queue.some(q=>q.previous===r.id))v.queue.push({id:uid(),campaign:r.campaign,contact:t.id,attempt:x.attempt+1,type,due,previous:r.id,reason:x.intent||x.technical})
  notify(d,type+' · '+t.name+' · '+due,'/campaigns/'+r.campaign+'?tab=2')
  }
- if(result.decision!=='active'||/не интересно|отказываюсь|не устраивает/i.test(x.intent)||x.path.some(p=>c.scenario.nodes.find(n=>n.id===p.node)?.type==='Отказ')){
+ if(x.technical==='answered'&&(result.decision!=='active'||/не интересно|отказываюсь|не устраивает/i.test(x.intent)||x.path.some(p=>c.scenario.nodes.find(n=>n.id===p.node)?.type==='Отказ'))){
  if(!v.refusals.some(f=>f.call===r.id))v.refusals.unshift({id:uid(),campaign:r.campaign,contact:t.id,call:r.id,phone:normalize(t.phone),decision:result.decision,reason:result.decision==='active'?'Уточнить отказ':result.decision==='refused_non_target'?'Нецелевой':'Запрет звонков',quote:x.intent})
  v.queue=v.queue.filter(q=>!blocked(d,get(d.contacts,q.contact),q.campaign))
  }
@@ -131,7 +132,7 @@ export function tick(d:DB){
  const live=db.calls.some(x=>x.live&&x.campaign===r.id)
  if(!pending.length&&!live){r.status='Завершена';continue}
  r.status=!live&&pending.every(q=>q.due>now)?'Ожидает перезвонов':'Активна'
- const q=pending.find(q=>q.due<=now&&!db.calls.some(x=>x.live&&x.contact===q.contact))
+ const q=pending.find(q=>q.due<=now&&!waitReason(db,q)&&!db.calls.some(x=>x.live&&x.contact===q.contact))
  if(q)dial(db,q)
  }
  return db

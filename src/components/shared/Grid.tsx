@@ -34,7 +34,7 @@ export type Cols = Record<
 export function Grid({
   rows,
   cols,
-  bulk,
+  selection, bulk,
   compact = false,
   tools,
   actions,
@@ -42,6 +42,7 @@ export function Grid({
 }: {
   rows: Row[];
   cols: Cols;
+  selection?:{ids:string[],on:(ids:string[])=>void};
   bulk?: (sel: Row[]) => ReactNode;
   compact?: boolean;
   tools?: ReactNode;
@@ -66,7 +67,15 @@ export function Grid({
     accessorFn: (r) => (typeof x === "string" ? r[x] : (x[1]?.(r) ?? "")),
     enableSorting: typeof x === "string" || !!x[1],
   }));
+  const selectedIds=Object.fromEntries((selection?.ids||[]).map(id=>[id,true]))
   const table = useReactTable({
+    ...(selection?{
+      state:{rowSelection:selectedIds},
+      onRowSelectionChange:(update:import('@tanstack/react-table').Updater<Record<string,boolean>>)=>{
+        const next=typeof update==='function'?update(selectedIds):update
+        selection.on(Object.keys(next).filter(k=>next[k]))
+      }
+    }:{}),
     data: rows,
     columns,
     getRowId: (r) => r.id,
@@ -132,7 +141,7 @@ export function Grid({
             <Columns3 />
           </B>
           <B variant="outline" aria-label="Экспорт CSV" title="Экспорт CSV" onClick={download}>
-            <Download />
+            <Download /> CSV
           </B>
           {actions && <div className="row grid-actions">{actions}</div>}
           {sel.length > 0 && bulk?.(sel)}
@@ -171,10 +180,10 @@ export function Grid({
           <TableHeader>
             {table.getHeaderGroups().map((h) => (
               <TableRow key={h.id}>
-                {bulk && (
+                {(bulk||selection) && (
                   <TableHead className="check-cell">
                     <input
-                      aria-label="Выбрать страницу"
+                      aria-label="Выбрать страницу" ref={el=>{if(el)el.indeterminate=table.getIsSomePageRowsSelected()}}
                       type="checkbox"
                       checked={table.getIsAllPageRowsSelected()}
                       onChange={table.getToggleAllPageRowsSelectedHandler()}
@@ -217,7 +226,7 @@ export function Grid({
             {table.getRowModel().rows.map((r,index,pageRows) => (
               <Fragment key={r.id}>
                 <TableRow data-continuation={groupBy&&index>0&&r.original[groupBy]===pageRows[index-1].original[groupBy]?"true":undefined}>
-                  {bulk && (
+                  {(bulk||selection) && (
                     <TableCell>
                       <input
                         aria-label="Выбрать строку"
@@ -255,7 +264,7 @@ export function Grid({
                 </TableRow>
                 {folded && expanded === r.id && (
                   <TableRow>
-                    <TableCell colSpan={bulk ? 4 : 3}>
+                    <TableCell colSpan={bulk||selection ? 4 : 3}>
                       <dl className="row-fields">
                         {r
                           .getVisibleCells()

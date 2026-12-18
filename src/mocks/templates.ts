@@ -36,7 +36,7 @@ export function template(agro:boolean):CampaignConfig{
 }
 export function snapshot(d:DB,c:CampaignConfig):CampaignVersion{
  const agent=d.agents.find(a=>a.id===c.agent)!
- return structuredClone({id:uid(),created:date(),config:c,agent,phone:d.telephony.find(t=>t.id===c.profile)!,knowledge:d.voice.knowledge.filter(k=>c.knowledge.includes(k.id)||k.id===agent.knowledge),tools:d.voice.tools.filter(t=>c.tools.includes(t.id))})
+ return structuredClone({id:uid(),created:date(),config:c,agent,phone:d.telephony.find(t=>t.id===c.profile)!,knowledge:d.voice.knowledge.filter(k=>c.knowledge.includes(k.id)),tools:d.voice.tools.filter(t=>c.tools.includes(t.id))})
 }
 export function migrate(d:DB){
  if(d.voice?.format===2)return d

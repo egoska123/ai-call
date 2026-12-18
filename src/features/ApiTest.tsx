@@ -11,9 +11,10 @@ export function ApiTest({row,report}:{row:Row,report:(message:string)=>void}){
  const [choice,choose]=useState(''),[approved,approve]=useState(false),[done,finish]=useState(false)
  const timer=useRef<number|undefined>(undefined)
  useEffect(()=>()=>window.clearTimeout(timer.current),[])
- let data:{slots?:unknown}|null|undefined
+ let data:{slots?:unknown,options?:unknown}|null|undefined
  try{data=JSON.parse(row.response||'{}')}catch{}
- const options:string[]=Array.isArray(data?.slots)?[...new Set<string>(data.slots.filter((v:unknown)=>typeof v==='string'&&v.trim()))]:[]
+ const alternatives=data?.options??data?.slots
+ const options:string[]=Array.isArray(alternatives)?[...new Set<string>(alternatives.filter((v:unknown)=>typeof v==='string'&&v.trim()))]:[]
  const receipt=operationId(row.response)
  const bindings=JSON.parse(row.bindings||'{}')
  const payload={method:row.method,url:row.url,query:row.query,body:row.body,parameters:row.parameters,fields:bindings,replacement:choice||undefined}
@@ -29,7 +30,7 @@ export function ApiTest({row,report}:{row:Row,report:(message:string)=>void}){
  locked.current=false
  wait(false)
  const status=result.status
- const text=status===409?'Конфликт 409 · вариант занят':status===408?'Превышено время ожидания':data===undefined?'Неверный формат ответа':status===422&&write&&!receipt?'Запись не подтверждена · нет ID операции':status<200||status>=300?'Ошибка '+status:write?'Демо · запись подтверждена · '+receipt+(choice?' · '+choice:''):'Демо · получен ответ'
+ const text=status===409?'Конфликт 409 · вариант недоступен':status===408?'Превышено время ожидания':data===undefined?'Неверный формат ответа':status===422&&write&&!receipt?'Запись не подтверждена · нет ID операции':status<200||status>=300?'Ошибка '+status:write?'Демо · запись подтверждена · '+receipt+(choice?' · '+choice:''):'Демо · получен ответ'
  setConflict(status===409||retry&&status>=400)
  finish(write&&!!receipt&&status>=200&&status<300)
  show(text)
@@ -41,9 +42,9 @@ export function ApiTest({row,report}:{row:Row,report:(message:string)=>void}){
  <article><b>Данные запроса</b><pre>{JSON.stringify(payload,null,2)}</pre></article>
  {write&&<details><summary>Параметры подтверждения</summary>Ожидается поле operation_id в примере ответа. Ключ повтора · {key}</details>}
  {conflict&&write&&!busy&&<article><h3>Согласовать замену</h3>
- {options.length?<><p>Демонстрационные варианты из поля slots в примере ответа.</p>
- <Field label="Свободное время" options={options} value={choice} on={v=>{choose(v);approve(false)}}/>
- {choice&&<Check label={'Замена на '+choice+' согласована'} checked={approved} on={approve}/>}</>:<p>Добавьте список свободного времени slots в пример ответа и повторите тест.</p>}</article>}
+ {options.length?<><p>Варианты из демонстрационного ответа.</p>
+ <Field label="Новый вариант" options={options} value={choice} on={v=>{choose(v);approve(false)}}/>
+ {choice&&<Check label={'Замена на '+choice+' согласована'} checked={approved} on={approve}/>}</>:<p>Добавьте список альтернатив options в пример ответа и повторите тест.</p>}</article>}
  <Secondary disabled={busy||done||(conflict&&write&&!approved)} on={run}>{done?'Запись завершена':busy?'Ожидание…':conflict&&write?'Проверить замену':'Тест запроса'}</Secondary>
  <pre role="status">{message}</pre>
  {message&&!busy&&<details><summary>Пример ответа</summary><pre>{row.response}</pre></details>}

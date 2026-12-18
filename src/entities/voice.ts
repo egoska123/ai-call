@@ -36,3 +36,5 @@ export type ScenarioExecution={path:NodeExecution[],tools:ToolCall[],values:Valu
 export type CallAttempt=ScenarioExecution & {version:string,technical:Technical,post:'pending'|'processing'|'done'|'error',type:string,attempt:number}
 export type Refusal={id:string,contact:string,phone:string,campaign:string,call:string,decision:Decision,reason:string,quote:string,review?:string}
 export type Voice={format:2,lists:ContactList[],scenarios:ScenarioVersion[],published:ScenarioVersion[],knowledge:KnowledgeBase[],tools:ApiTool[],drafts:Record<string,CampaignConfig>,versions:CampaignVersion[],queue:QueueItem[],attempts:Record<string,CallAttempt>,results:ResultRecord[],refusals:Refusal[]}
+
+export type ItemMapping={group:string,field:string,position:number,path:string}
