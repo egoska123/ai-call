@@ -90,9 +90,29 @@ export function Panel({
   children: ReactNode;
   side?: boolean;
 }) {
+  // These dialogs mount without a Radix trigger. Preserve the actual opener.
+  const [origin] = useState(() => {
+    const button = document.activeElement;
+    const scrollers = [];
+    for(let node=button?.parentElement;node;node=node.parentElement){
+      if(node.scrollWidth>node.clientWidth || node.scrollHeight>node.clientHeight)
+        scrollers.push({node,x:node.scrollLeft,y:node.scrollTop})
+    }
+    return {button,scrollers,url:location.href}
+  })
+  function restore(event:Event){
+    if(location.href!==origin.url)return
+    event.preventDefault()
+    if(origin.button instanceof HTMLElement && origin.button.isConnected){
+      origin.button.focus({preventScroll:true})
+      for(const {node,x,y} of origin.scrollers)node.scrollTo({left:x,top:y,behavior:'instant'})
+    }else{
+      document.querySelector<HTMLElement>('.workspace [role="tab"][aria-selected="true"]')?.focus({preventScroll:true})
+    }
+  }
   return side ? (
     <Sheet open onOpenChange={close}>
-      <SheetContent
+      <SheetContent onCloseAutoFocus={restore}
         aria-describedby={undefined}
         className="w-full sm:max-w-xl overflow-y-auto p-5"
       >
@@ -104,7 +124,7 @@ export function Panel({
     </Sheet>
   ) : (
     <Dialog open onOpenChange={close}>
-      <DialogContent
+      <DialogContent onCloseAutoFocus={restore}
         aria-describedby={undefined}
         className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
       >

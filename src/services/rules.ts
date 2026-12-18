@@ -96,6 +96,15 @@ export function bindInputs(tool:Row,c:CampaignConfig,x:ScenarioExecution){
  }))
  return {...tool,parameters:JSON.stringify(values)}
 }
+export function callbackTime(intent:string,now:string){
+ const exact=intent.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/)?.[0]
+ if(exact&&exact>now){
+   const timestamp=Date.parse(exact+'Z')
+   if(Number.isFinite(timestamp)&&new Date(timestamp).toISOString().slice(0,16)===exact)return {due:exact}
+ }
+ const month=intent.match(/(?:^|\s)(январ[ьея]|феврал[ьея]|март[ае]?|апрел[ьея]|ма[йея]|июн[ьея]|июл[ьея]|август[ае]?|сентябр[ьея]|октябр[ьея]|ноябр[ьея]|декабр[ьея])(?=$|[\s.,!?])/i)?.[1]
+ return {issue:month?'«'+month+'» · уточнить день и время':'Уточнить дату и время'}
+}
 export function operationId(raw:string){
  try{
  const id=JSON.parse(raw)?.operation_id

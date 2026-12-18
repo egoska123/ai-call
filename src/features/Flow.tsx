@@ -1,3 +1,4 @@
+import {zoned} from '@/services/engine'
 import {label as statusLabel} from './status'
 import {ReactFlow,Background,MiniMap,Controls,MarkerType,useNodesState,type Node} from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -9,7 +10,7 @@ import {useDB,change} from '@/stores/useDB'
 import {uid} from '@/entities/model'
 import {blocks,type Scenario,type CampaignConfig,type ScenarioNode,type ScenarioExecution} from '@/entities/voice'
 import {basic,blank} from '@/mocks/templates'
-import {inspect,step,execution,decide} from '@/services/rules'
+import {inspect,step,execution,decide,callbackTime} from '@/services/rules'
 import {toast} from 'sonner'
 import {Play,MessageSquare,GitBranch,ClipboardList,BookOpen,Plug,PhoneForwarded,PhoneOff,UserRound,Flag} from 'lucide-react'
 const icons=[Play,MessageSquare,GitBranch,ClipboardList,BookOpen,Plug,PhoneForwarded,PhoneOff,UserRound,Flag]
@@ -27,6 +28,7 @@ export function Flow({scenario:s,on,config,paths=[],publish,version,initialTest=
  return <small className="block">{tool?'Ответ API · '+tool.tool_call_id:answer?'Реплика '+(Number(src.source)+1)+' · «'+answer+'»':'Источник не подтверждён'}</small>
  }
  const decision=decide(cfg,x,'answered')
+ const requested=decision.next==='schedule_date'?callbackTime(x.intent,zoned(cfg.zone||'UTC')):undefined
  const events=paths.flatMap(p=>p.path)
  function draw(){return s.nodes.map(a=>{const Icon=icons[blocks.indexOf(a.type)],count=events.filter(p=>p.node===a.id).length;return {id:a.id,position:{x:a.x,y:a.y},data:{label:<span className="row"><Icon size={15}/>{a.name}{!on&&' · '+count}</span>},selected:id===a.id,style:{borderColor:test&&current===a||a.id===id?'#2563eb':a.type==='Отказ'?'#dc2626':a.type==='Завершение'?'#059669':'#a1a1aa',borderWidth:a.id===id||test&&current===a?2:1,width:185}}})}
  const [nodes,setNodes,onNodesChange]=useNodesState<Node>(draw())
@@ -65,7 +67,8 @@ export function Flow({scenario:s,on,config,paths=[],publish,version,initialTest=
  {test&&<article className={initialTest?"order-first":""}><h3>Симуляция · {current?.name||'Завершено'}</h3>{x.path.map((p,i)=><p key={i}>{p.question} → {p.answer}</p>)}{current&&<form className="row" onSubmit={e=>{e.preventDefault();const copy=structuredClone(x);step(cfg,copy,current,answer,x.path.length*5,v.tools,v.knowledge,'test');record(copy);input('')}}><span>{current.text}</span><Input placeholder="Реплика или Поле=значение" value={answer} onChange={e=>input(e.target.value)}/><B>Дальше</B></form>}<h3>Собранные данные</h3>
  {cfg.schema.fields.map(f=><p key={f.id}>{f.name} · {String(x.values[f.id]??'—')}{fact(f.id)}</p>)}
  {x.items.map((item,i)=><div key={item.item_id}><b>Позиция {i+1}</b>{cfg.schema.groups.find(g=>g.id===item.group)?.fields.map(f=><p key={f.id}>{f.name} · {String(item.values[f.id]??'—')}{fact(item.item_id+f.id)}</p>)}</div>)}
- <p>{current?'Предварительный итог':'Итог'} · {cfg.funnel.find(f=>f.id===decision.stage)?.name||'Без этапа'} · {statusLabel(decision.next)} · {statusLabel(decision.decision)}</p>
+ <p>{current?'Предварительный итог':'Итог'} · {cfg.funnel.find(f=>f.id===decision.stage)?.name||'Без этапа'} · {statusLabel(requested?.issue?'manager_review':decision.next)} · {statusLabel(decision.decision)}</p>
+ {requested&&<p role="status">{requested.issue||('Перезвон · '+requested.due?.replace('T',' ')+' · '+cfg.zone)}</p>}
  <details><summary>Технические данные и вызовы API</summary><pre>{JSON.stringify({поля:x.values,строки:x.items,API:x.tools,...decision},null,2)}</pre></details></article>}
  </div>
 }

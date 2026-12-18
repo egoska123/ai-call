@@ -1,3 +1,4 @@
+import {ResponseExample} from '@/features/ResponseExample'
 import {B,Link,Switch,useState,Input,Panel,PageActions,Empty,Info,Ref} from '@/components/shared/common'
 import {Grid} from '@/components/shared/Grid'
 import {useParams,useNavigate,useSearchParams} from 'react-router-dom'
@@ -44,6 +45,7 @@ export function Resources({api=false,names=[],campaignMode=false}:{api?:boolean,
  {schema:'Схема ответа',response:['Ответ JSON','textarea'],mapping:'Сопоставление · Поле=ключ JSON'},
  {timeout:['Таймаут, мс','number'],ms:['Задержка, мс','number'],code:'HTTP-статус',error:'При ошибке'}
  ]
+ const advanced=['query','headers','body','parameters','schema','response','mapping']
  const [target,pick]=useState(''),[path,choose]=useState('')
  function paths(value:unknown,prefix=''):string[]{
  if(!value||typeof value!=='object')return prefix?[prefix]:[]
@@ -58,8 +60,9 @@ export function Resources({api=false,names=[],campaignMode=false}:{api?:boolean,
  const malformed=(value:string)=>{try{JSON.parse(value);return false}catch{return true}}
  const badFormat=api?malformed(row.response||'{}'):row.type==='JSON'&&malformed(row.content||'')
  const [param,setParam]=useState(''),[source,setSource]=useState('')
+ const [revision,revise]=useState(0)
  const [lastTest,mark]=useState<Record<string,string>>({})
- function updateSettings(value:Row){put(value);mark({...lastTest,[row.id]:''})}
+ function updateSettings(value:Row){revise(n=>n+1);put(value);mark({...lastTest,[row.id]:''})}
 
  return <><Grid rows={rows} actions={<B onClick={()=>open({id:uid(),name:'',method:'GET',mode:'Чтение',timeout:'3000',response:'{}',type:'Текст'})}>{api?'Создать инструмент':'Добавить источник'}</B>} cols={{Название:[a=><button className="ref" onClick={()=>open(a)}>{a.name}</button>,a=>a.name],Тип:[a=>api?a.mode||'Чтение':a.type,a=>api?a.mode||'Чтение':a.type],Кампании:[a=>linked(a.id).map(c=>c.name).join(', ')||'—',a=>linked(a.id).length],Версия:[a=>a.version||'1',a=>+(a.version||1)],Описание:'description',Обновлено:'updated',...api?{Тест:[(a:Row)=>a.lastTest||'Нет теста'] as [(a:Row)=>string]}:{}}}/>
  {id&&row.id&&<Panel side title={api?'API · симуляция':'Источник знаний'} close={()=>closeResource()}>
@@ -71,8 +74,9 @@ export function Resources({api=false,names=[],campaignMode=false}:{api?:boolean,
  updateSettings({...row,bindings:JSON.stringify({...pairs,[param]:source})})
  }}>Добавить параметр</Secondary></article>}
  {tab===3&&Object.entries(JSON.parse(row.bindings||'{}') as Record<string,string>).map(([key,name])=><div key={key} className="line"><span>{key} ← {name}{campaignMode&&!names.includes(name)?' · поле отсутствует':''}</span><Secondary on={()=>{const pairs=JSON.parse(row.bindings);delete pairs[key];updateSettings({...row,bindings:JSON.stringify(pairs)})}}>Убрать</Secondary></div>)}
+ {tab===4&&<ResponseExample raw={row.response} on={response=>updateSettings({...row,response})}/>}
  {tab===4&&api&&campaignMode&&missing.length>0&&<p className="err">Нет полей в текущей схеме · {missing.join(', ')}. Исправьте сопоставление ниже.</p>}
- {tab===4&&names.length>0&&<article><h3>Заполнить поле из ответа</h3><p>Введите пример ответа ниже и выберите, куда записать значение.</p><Field label="Ключ из ответа" options={keys} value={path} on={choose}/><Field label="Поле контакта" options={names} value={target} on={pick}/>
+ {tab===4&&names.length>0&&<article><h3>Заполнить поле из ответа</h3><p>Заполните пример ответа выше и выберите, куда записать значение.</p><Field label="Ключ из ответа" options={keys} value={path} on={choose}/><Field label="Поле контакта" options={names} value={target} on={pick}/>
  <Secondary disabled={!keys.includes(path)||!names.includes(target)} on={()=>updateSettings({...row,mapping:[...(row.mapping||'').split(/[;\n]/).filter(l=>l.trim()&&l.split('=')[0].trim()!==target),target+'='+path].join(';')})}>Связать поля</Secondary></article>}
  {tab===4&&row.mapping&&<article><h3>Предпросмотр результата</h3>
  {row.mapping.split(/[;\n]/).filter(Boolean).map((line,i)=>{
@@ -81,7 +85,11 @@ export function Resources({api=false,names=[],campaignMode=false}:{api?:boolean,
  return <div key={i} className="line"><span>{name} ← {path} · {value===undefined?'Ключ не найден':String(value??'Неизвестно')}</span>
  <Secondary on={()=>updateSettings({...row,mapping:row.mapping.split(/[;\n]/).filter(Boolean).filter((_,j)=>i!==j).join(';')})}>Убрать связь</Secondary></div>
  })}</article>}
- {tab<6?<Fields row={row} on={updateSettings} fields={fields[tab]}/>:<ApiTest row={row} report={message=>mark({...lastTest,[row.id]:message})}/>}</>:<>
+  {tab<6&&<>
+ <Fields row={row} on={updateSettings} fields={Object.fromEntries(Object.entries(fields[tab]).filter(([k])=>!advanced.includes(k)))}/>
+ {Object.keys(fields[tab]).some(k=>advanced.includes(k))&&<details key={tab}><summary>Расширенные настройки</summary>
+ <Fields row={row} on={updateSettings} fields={Object.fromEntries(Object.entries(fields[tab]).filter(([k])=>advanced.includes(k)))}/>
+ </details>}</>}<div hidden={tab!==6}><ApiTest key={row.id+revision} row={row} report={message=>mark({...lastTest,[row.id]:message})}/></div></>:<>
  <Fields row={row} on={put} fields={{name:'Название',description:'Описание',type:['Тип',['CSV','JSON','Markdown','FAQ','Текст','Каталог','Прайс-лист','Таблица','Справочник','Инструкции','Условия сотрудничества']],content:['Содержимое','textarea']}}/>
  <input type="file" accept=".csv,.md,.txt,.json" onChange={async e=>{const f=e.target.files?.[0];if(f&&f.size<=150000)put({...row,type:({csv:'CSV',md:'Markdown',json:'JSON'} as Record<string,string>)[f.name.split('.').pop()!.toLowerCase()]||'Текст',content:await f.text()});else toast.error('До 150 КБ')}}/>
  <Field label="Тест поиска" value={query} on={search}/>{query&&<b>{row.name||'Новый источник'} · {row.type}</b>}{query&&<pre>{row.content?.split('\n').filter(l=>l.toLowerCase().includes(query.toLowerCase())).join('\n')||'Ничего не найдено'}</pre>}

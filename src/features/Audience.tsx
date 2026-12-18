@@ -10,6 +10,7 @@ import Papa from 'papaparse'
 import {toast} from 'sonner'
 export function ImportContacts({list,on}:{list?:string,on?:(ids:string[])=>void}){
  const d=useDB(s=>s.d),[data,set]=useState<string[][]>([]),[map,match]=useState<number[]>([])
+ const [loading,load]=useState(false),[problem,report]=useState('')
  const [issues,toggleIssues]=useState(false)
  const labels=['Телефон','Имя','Компания','Согласие','Сегмент']
  const seen=new Set<string>()
@@ -44,13 +45,15 @@ export function ImportContacts({list,on}:{list?:string,on?:(ids:string[])=>void}
  else db.voice.lists.unshift({id:uid(),name:'Импорт · '+fmt(date()),contacts:ids,updated:date()})
  if(commit(db,'Импорт завершён')){set([]);on?.(ids)}
  }
- return <><label className="upload">Импорт CSV / Excel<input type="file" accept=".csv,.xlsx" onChange={async e=>{
+ return <><label className="upload">Импорт CSV / Excel<input disabled={loading} type="file"  accept=".csv,.xlsx" onChange={async e=>{
  const f=e.target.files?.[0];e.target.value='';if(!f)return
+ load(true);report('')
  try{const source=/xlsx$/i.test(f.name)?await (await import('read-excel-file')).default(f):Papa.parse<string[]>(await f.text(),{skipEmptyLines:'greedy'}).data
  const a=source.map(row=>row.map(x=>String(x??'').trim()))
  if(a.length<2)throw Error()
  toggleIssues(false);match([/телефон|phone/i,/контакт|имя|^name/i,/предприят|назван|company|компан/i,/соглас|consent/i,/segment|сегмент/i].map(re=>a[0].findIndex(x=>re.test(x))));set(a)
- }catch{toast.error('Проверьте файл и заголовки')}}}/></label>
+ }catch{report('Не удалось прочитать контакты. Проверьте заголовки и добавьте хотя бы одну строку данных, затем выберите файл снова.')}finally{load(false)}}}/></label>
+ {loading&&<p role="status">Читаем файл и проверяем номера…</p>}{problem&&<p className="err" role="alert">{problem}</p>}
  {!!data.length&&<Panel side title="Сопоставление колонок" close={()=>set([])}><div className="v-fields">{labels.map((l,i)=><Field key={l} label={l} value={map[i]} options={data[0].map((name,j)=>({id:String(j),name}))} on={s=>match(map.map((v,j)=>j===i?s===''?-1:+s:v))}/>)}</div>
  <p>{['Новый','Повтор','Ошибка','Исключён','Конфликт компаний'].map(s=>s+' · '+rows.filter(r=>r.status===s).length).join(' / ')}</p>
  <p>Дубликаты определяются по номеру. Проверьте компанию перед импортом. Исключённым контактам звонки недоступны.</p>

@@ -1,7 +1,7 @@
 import {date,uid,get,outcomes,type DB,type Row,transcript} from '@/entities/model'
 import type {CampaignConfig,QueueItem,ScenarioExecution,ResultRecord} from '@/entities/voice'
 import {snapshot} from '@/mocks/templates'
-import {step,decide,execution,invalid,mockApi,bindInputs} from './rules'
+import {step,decide,execution,invalid,mockApi,bindInputs,callbackTime} from './rules'
 const clocks=new Map<string,Intl.DateTimeFormat>()
 export function zoned(zone:string,minutes=0){
  if(!clocks.has(zone))clocks.set(zone,new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}))
@@ -38,16 +38,18 @@ export function publish(d:DB,c:CampaignConfig){
 }
 export function waitReason(d:DB,q:QueueItem){
  const r=get(d.campaigns,q.campaign),c=config(d,r),t=get(d.contacts,q.contact)
+ const profile=version(d,r.activeVersion)?.phone
+ if(!profile||profile.status!=='Подключён')return 'Нет подключения ОАТС'
+ if(![profile.name,...(profile.numbers||'').split(',').map(s=>s.trim())].includes(c.number||profile.name)||!(c.number||profile.name))return 'Исходящий номер недоступен'
  if(!available(d,t,q.campaign))return 'Нет разрешения'
  if(!['Активна','Ожидает перезвонов'].includes(r.status))return r.status
  if(q.due>zoned(c.zone))return 'Назначено'
  const hour=zoned(c.zone).slice(11)
- if(hour<c.start||hour>c.end)return 'Вне расписания'
+ if(hour<c.start||hour>c.end)return 'Вне рабочего окна · '+c.start+'–'+c.end+' · '+c.zone
  const live=d.calls.filter(x=>x.live)
  if(live.some(x=>get(d.contacts,x.contact).phone===t.phone))return 'Контакт занят'
  if(live.filter(x=>x.campaign===r.id).length>=c.parallel)return 'Лимит кампании'
- const profile=version(d,r.activeVersion)!.phone
- if(profile.status!=='Подключён'||live.filter(x=>config(d,get(d.campaigns,x.campaign))?.profile===c.profile).length>=+profile.lines)return 'Нет линий'
+ if(live.filter(x=>config(d,get(d.campaigns,x.campaign))?.profile===c.profile).length>=+profile.lines)return 'Все линии заняты'
  return ''
 }
 export function dial(d:DB,q:QueueItem){
@@ -76,9 +78,9 @@ export function finish(d:DB,r:Row){
  due=(zoned(c.zone).slice(11)<'18:00'?zoned(c.zone):zoned(c.zone,1440)).slice(0,10)+'T18:00'
  }
  if(result.next==='schedule_date'){
- const exact=x.intent.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/)?.[0]
- if(!exact||exact<=zoned(c.zone)||isNaN(Date.parse(exact)))errors.push(/август/i.test(x.intent)?'Август · уточнить день и время':'Уточнить дату и время')
- else due=exact
+ const requested=callbackTime(x.intent,zoned(c.zone))
+ if(requested.issue)errors.push(requested.issue)
+ else if(requested.due)due=requested.due
  }
  if(errors.length&&x.technical==='answered')result.next='manager_review'
  if(result.decision!=='active')result.next='complete'

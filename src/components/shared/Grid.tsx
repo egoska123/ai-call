@@ -7,7 +7,6 @@ import {
   getSortedRowModel,
   getPaginationRowModel,
   useReactTable,
-  flexRender,
   type ColumnDef,
 } from "@tanstack/react-table";
 import {
@@ -39,7 +38,7 @@ export function Grid({
   compact = false,
   tools,
   actions,
-  filterCount, hidden=[], summary, groupBy,
+  filterCount, resetFilters, emptyHint, hidden=[], summary, groupBy,
 }: {
   rows: Row[];
   cols: Cols;
@@ -49,18 +48,22 @@ export function Grid({
   actions?: ReactNode;
   groupBy?: string;
   hidden?: string[]; summary?: (rows:Row[])=>ReactNode;
+  resetFilters?:()=>void; emptyHint?:ReactNode;
   filterCount?: number;
 }) {
   const [settings, show] = useState(false);
   const mobile = useIsMobile();
   const [full, setFull] = useState(false);
   const [expanded, setExpanded] = useState<string>();
+  // Keep the cell element mounted across live updates and dialog state changes.
+  function renderCell(id:string, row:Row){
+    const column=cols[id]
+    return typeof column==='string'?row[column]||'—':column[0](row)
+  }
   const columns: ColumnDef<Row>[] = Object.entries(cols).map(([title, x]) => ({
     id: title,
     header: title,
     accessorFn: (r) => (typeof x === "string" ? r[x] : (x[1]?.(r) ?? "")),
-    cell: ({ row }) =>
-      typeof x === "string" ? row.original[x] || "—" : x[0](row.original),
     enableSorting: typeof x === "string" || !!x[1],
   }));
   const table = useReactTable({
@@ -125,10 +128,10 @@ export function Grid({
               <div className="row">{tools}</div>
             </details>
           )}
-          <B variant="outline" title="Колонки" onClick={() => show(true)}>
+          <B variant="outline" aria-label="Колонки" title="Колонки" onClick={() => show(true)}>
             <Columns3 />
           </B>
-          <B variant="outline" title="Экспорт CSV" onClick={download}>
+          <B variant="outline" aria-label="Экспорт CSV" title="Экспорт CSV" onClick={download}>
             <Download />
           </B>
           {actions && <div className="row grid-actions">{actions}</div>}
@@ -136,7 +139,7 @@ export function Grid({
         </div>
       )}
       {settings && (
-        <Panel title="Колонки" close={() => show(false)}>
+        <Panel aria-label="Колонки" title="Колонки" close={() => show(false)}>
           {mobile && (
             <label className="info">
               <input
@@ -182,6 +185,14 @@ export function Grid({
                   <TableHead
                     key={c.id}
                     title={c.column.getCanSort() ? "Сортировать" : undefined}
+                    aria-sort={c.column.getIsSorted()==='asc'?'ascending':c.column.getIsSorted()==='desc'?'descending':undefined}
+                    tabIndex={c.column.getCanSort()?0:undefined}
+                    onKeyDown={event=>{
+                      if(c.column.getCanSort()&&['Enter',' '].includes(event.key)){
+                        event.preventDefault()
+                        c.column.getToggleSortingHandler()?.(event)
+                      }
+                    }}
                     onClick={c.column.getToggleSortingHandler()}
                   >
                     {c.id}
@@ -221,7 +232,7 @@ export function Grid({
                     .slice(0, folded ? 2 : undefined)
                     .map((c) => (
                       <TableCell key={c.id}>
-                        {flexRender(c.column.columnDef.cell, c.getContext())}
+                        {renderCell(c.column.id,r.original)}
                       </TableCell>
                     ))}
                   {folded && (
@@ -253,10 +264,7 @@ export function Grid({
                             <div key={c.id}>
                               <dt>{c.column.id}</dt>
                               <dd>
-                                {flexRender(
-                                  c.column.columnDef.cell,
-                                  c.getContext(),
-                                )}
+                                {renderCell(c.column.id,r.original)}
                               </dd>
                             </div>
                           ))}
@@ -269,7 +277,7 @@ export function Grid({
           </TableBody>
         </Table>
       </div>
-      {!table.getRowModel().rows.length && (table.getState().globalFilter?<article><p>По запросу ничего не найдено</p><B variant="outline" onClick={()=>table.setGlobalFilter("")}>Очистить поиск</B></article>:<Empty />)}
+      {!table.getRowModel().rows.length && (table.getState().globalFilter?<article><p>По запросу ничего не найдено</p><B variant="outline" onClick={()=>table.setGlobalFilter("")}>Очистить поиск</B></article>:filterCount&&resetFilters?<article role="status"><p>По выбранным фильтрам нет записей</p><B variant="outline" onClick={resetFilters}>Сбросить фильтры</B></article>:emptyHint?<article role="status">{emptyHint}</article>:<Empty />)}
       {(!compact || table.getPageCount() > 1) && (
         <div className="line">
           <p>Всего {table.getFilteredRowModel().rows.length}</p>

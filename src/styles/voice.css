@@ -279,3 +279,9 @@ input[type="file"],
 [data-slot="sheet-content"] > * {flex-shrink:0;min-width:0}
 [data-slot="sheet-content"] .page-tabs [data-slot="tabs-list"] {height:auto;width:100%;flex-wrap:wrap;gap:6px 16px}
 [data-slot="sheet-content"] .page-tabs [data-slot="tabs-trigger"] {height:34px;flex:0 0 auto}
+
+.workspace :is(th[tabindex],button.ref,summary,a):focus-visible {
+ outline:2px solid var(--ring);
+ outline-offset:-2px;
+ border-radius:4px;
+}
