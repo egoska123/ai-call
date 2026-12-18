@@ -148,12 +148,14 @@ export function Results(){
  exportJson({schema:c.schema,results:rows.filter(r=>records.has(r.id)).map(r=>({...r,items:tab===3?r.items:r.items.filter(i=>ids.has(i.item_id)),sources:tab===3?r.sources:Object.fromEntries(Object.entries(r.sources).filter(([k])=>!r.items.some(i=>!ids.has(i.item_id)&&k.startsWith(i.item_id))))}))})
  }}>Экспорт JSON</Secondary></div>} rows={data} cols={columns} filterCount={tab===1?[stage,review,...Object.values(filters)].filter(Boolean).length:0} resetFilters={()=>{filter('');check('');setFilters({})}} emptyHint={tab===3?'Все проверки завершены. Новые спорные результаты появятся здесь.':'Результатов пока нет. Проверьте запуск кампании и очередь звонков.'} tools={tab===1&&<><Select label="Этап" opts={c.funnel.map(({id,name})=>({id,name}))} v={stage} on={filter}/><Select label="Все записи" opts={['На проверке','Без проверки']} v={review} on={check}/>
  {Object.entries({technical:['Технический статус','queued','dialing','ringing','answered','busy','no_answer','rejected','failed'],next:['Следующее действие','complete','retry','callback_evening','schedule_date','manager_review'],decision:['Статус отказа','active','refused_non_target','refused_do_not_call']}).map(([key,[name,...opts]])=><Select key={key} label={name} opts={choices(opts)} v={filters[key]} on={value=>setFilters({...filters,[key]:value})}/>)}
- <Secondary on={()=>{filter('');check('');setFilters({})}}>Очистить фильтры</Secondary></>}/>:<div className="lanes">{!all.length&&<article><h3>Пока нет результатов</h3><p>Здесь появятся контакты после обработки звонков.</p></article>}{stages.map(f=>{
+ <Secondary on={()=>{filter('');check('');setFilters({})}}>Очистить фильтры</Secondary></>}/>:<>
+ {!all.length&&<article role="status" className="w-full"><h3>Пока нет результатов</h3><p>Здесь появятся контакты после обработки звонков.</p></article>}
+ <div className="lanes">{stages.map(f=>{
  const group=latest.filter(x=>x.stage===f.id||!f.id&&!c.funnel.some(a=>a.id===x.stage))
  return <section key={f.id} style={{borderColor:f.color}}><b>{f.name} · {group.length}</b>{group.map(a=>{
  const t=contact(d,a.contact),q=d.voice.queue.find(q=>q.contact===t.id&&q.campaign===id)
  return <article key={a.id}><button className="ref text-left" onClick={()=>select(a.id)}>{t.name}</button><small>{t.phone}</small><p>{get(d.calls,a.call).status}</p>{[a.values,...a.items.map(i=>i.values)].map((values,j)=><p key={j}>{fields.filter(f=>values[f.id]!=null).map(f=>f.name+' · '+values[f.id]).join(', ')}</p>)}<b>{label(a.next)}</b>{q&&fmt(q.due)}</article>
- })}</section>})}</div>}
+ })}</section>})}</div></>}
  {r&&<Panel side title={contact(d,r.contact).name} close={()=>{highlight('');select('')}}><Link className="ref" target="_blank" rel="noopener" to={link(r.call)}>Открыть разговор и источники ↗</Link><Info data={{Соединение:label(axes(d,get(d.calls,r.call)).technical),Этап:schema(d,r).funnel.find(f=>f.id===r.stage)?.name||"—",Далее:label(r.next),Отказ:label(r.decision)}}/><RecordDetails key={r.id} focus={focus} r={r} editable/><h3>История звонков</h3>{d.calls.filter(a=>a.campaign===id&&a.contact===r.contact).map(a=><Ref k="calls" key={a.id} id={a.id} label={fmt(a.created)+' · '+a.status}/>)}</Panel>}</div>
 }
 function axes(d:DB,a:Row){
