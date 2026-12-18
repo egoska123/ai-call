@@ -10,6 +10,7 @@ import Papa from 'papaparse'
 import {toast} from 'sonner'
 export function ImportContacts({list,on}:{list?:string,on?:(ids:string[])=>void}){
  const d=useDB(s=>s.d),[data,set]=useState<string[][]>([]),[map,match]=useState<number[]>([])
+ const [issues,toggleIssues]=useState(false)
  const labels=['Телефон','Имя','Компания','Согласие','Сегмент']
  const seen=new Set<string>()
  const rows=data.slice(1).map((cells,i)=>{
@@ -45,7 +46,9 @@ export function ImportContacts({list,on}:{list?:string,on?:(ids:string[])=>void}
  }catch{toast.error('Проверьте файл и заголовки')}}}/></label>
  {!!data.length&&<Panel side title="Сопоставление колонок" close={()=>set([])}><div className="v-fields">{labels.map((l,i)=><Field key={l} label={l} value={map[i]} options={data[0].map((name,j)=>({id:String(j),name}))} on={s=>match(map.map((v,j)=>j===i?s===''?-1:+s:v))}/>)}</div>
  <p>{['Новый','Повтор','Ошибка','Исключён'].map(s=>s+' · '+rows.filter(r=>r.status===s).length).join(' / ')}</p>
- <Grid rows={rows.map(({name,id,phone,status})=>({id,name,phone,status}))} cols={{Имя:'name',Телефон:'phone',Проверка:'status'}}/>
+ <p>Дубликаты определяются по номеру. Проверьте компанию перед импортом. Исключённым контактам звонки недоступны.</p>
+ <Check label="Только строки для проверки" checked={issues} on={toggleIssues}/>
+ <Grid rows={rows.filter(r=>!issues||r.status!=='Новый').map(r=>({name:r.name,id:r.id,company:r.company,phone:r.phone,status:r.status,detail:!normalize(r.phone)?'Неверный номер':r.repeat?'Дубликат в файле':r.status==='Исключён'?'Нет разрешения на звонок':r.old?'Уже в базе':'—'}))} cols={{Имя:'name',Телефон:'phone',Компания:'company',Проверка:'status',Причина:'detail'}}/>
  <B disabled={!rows.some(r=>r.status!=='Ошибка')} onClick={accept}>Подтвердить импорт</B></Panel>}</>
 }
 export function Contacts(){

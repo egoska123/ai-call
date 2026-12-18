@@ -39,7 +39,7 @@ export function Grid({
   compact = false,
   tools,
   actions,
-  filterCount,
+  filterCount, hidden=[], summary,
 }: {
   rows: Row[];
   cols: Cols;
@@ -47,6 +47,7 @@ export function Grid({
   compact?: boolean;
   tools?: ReactNode;
   actions?: ReactNode;
+  hidden?: string[]; summary?: (rows:Row[])=>ReactNode;
   filterCount?: number;
 }) {
   const [settings, show] = useState(false);
@@ -71,6 +72,7 @@ export function Grid({
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     initialState: {
+      columnVisibility:Object.fromEntries(hidden.map(k=>[k,false])),
       pagination: { pageSize: compact ? 100 : 12, pageIndex: 0 },
     },
   });
@@ -84,7 +86,7 @@ export function Grid({
   const sel = table.getFilteredSelectedRowModel().rows.map((r) => r.original);
   function download() {
     const csv = Papa.unparse(
-      table.getFilteredRowModel().rows.map((r) =>
+      table.getSortedRowModel().rows.map((r) =>
         Object.fromEntries(
           r
             .getVisibleCells()
@@ -158,6 +160,7 @@ export function Grid({
           ))}
         </Panel>
       )}
+      {summary?.(table.getSortedRowModel().rows.map(r=>r.original))}
       <div className="gridbox">
         <Table className={folded ? "folded" : undefined}>
           <TableHeader>

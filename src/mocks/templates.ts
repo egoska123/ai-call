@@ -54,7 +54,7 @@ export function migrate(d:DB){
  const call=d.calls.find(x=>x.id===o.call);if(!call)continue
  const group=a.schema.groups[0]
  call.business=a.funnel[4].id;call.next="manager_review"
- v.results.push({id:o.id,call:call.id,campaign:call.campaign,contact:call.contact,stage:a.funnel[4].id,next:'manager_review',decision:'active',values:{[a.schema.fields[0].id]:d.companies.find(b=>b.id===call.company)?.name||null},sources:Object.fromEntries(group.fields.slice(0,3).map((f,i)=>[o.id+f.id,{source:i===2?'5':'3',quote:[o.product,o.volume,o.price][i]}])),history:[],errors:[],items:[{item_id:o.id,group:group.id,values:Object.fromEntries(group.fields.map((f,i)=>[f.id,[o.product,+o.volume||null,+o.price||null][i]??null]))}]})
+ v.results.push({id:o.id,call:call.id,campaign:call.campaign,contact:call.contact,stage:a.funnel[4].id,next:'manager_review',decision:'active',values:{[a.schema.fields[0].id]:d.companies.find(b=>b.id===call.company)?.name||null},sources:Object.fromEntries(group.fields.slice(0,3).map((f,i)=>[o.id+f.id,{source:i===2?'7':'5',quote:[o.product,o.volume,o.price][i]}])),history:[],errors:[],items:[{item_id:o.id,group:group.id,values:Object.fromEntries(group.fields.map((f,i)=>[f.id,[o.product,+o.volume||null,+o.price||null][i]??null]))}]})
  }
  return d
 }

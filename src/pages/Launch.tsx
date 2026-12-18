@@ -75,11 +75,18 @@ export function Wizard(){
  <Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})}/></>}
  {i===3&&<Schema c={c} edit={edit}/>}
  {i===4&&<Rules c={c} edit={edit}/>}
- {i===5&&<><Multi items={d.voice.tools} ids={c.tools} on={tools=>patch({tools})}/><Resources api/><p>Для вызова добавьте блок API на шаге 3 или действие в правиле.</p></>}
+ {i===5&&<><Multi items={d.voice.tools} ids={c.tools} on={tools=>patch({tools})}/><Resources api names={c.schema.fields.map(f=>f.name)}/><p>Для вызова добавьте блок API на шаге 3 или действие в правиле.</p></>}
  {i===6&&<><div className="v-fields"><Field label="Профиль ОАТС" options={d.telephony.map(a=>({id:a.id,name:a.provider||a.name}))} value={c.profile} on={profile=>patch({profile,number:get(d.telephony,profile).name})}/><Field label="Исходящий номер" options={[...new Set(numbers)]} value={c.number||profile.name} on={number=>patch({number})}/><Field label="Часовой пояс" options={Intl.supportedValuesOf('timeZone')} value={c.zone} on={zone=>patch({zone})}/>
  {(['start','end','parallel','attempts','interval','schedule'] as const).map((k,j)=><Field key={k} label={['С','До','Параллельные звонки','Попытки','Интервал, мин','Запланировать запуск'][j]} type={j<2?'time':j===5?'datetime-local':'number'} value={c[k]} on={v=>patch({[k]:j>=2&&j<=4?+v:v})}/>)}</div>
- <details><summary>Предпросмотр конфигурации</summary><Preview c={c}/></details><Secondary on={()=>show(!test)}>Тестовый звонок</Secondary>{test&&<Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})} initialTest/>}</>}
+ <article><h2>Готовность к запуску</h2>
+ <p>{agent.name||'Выберите агента'} · {c.number||profile.name||'Номер не выбран'} · {c.zone}</p>
+ <p>{c.schedule?c.schedule.replace('T',' '):'После запуска'} · с {c.start} до {c.end}</p>
+ <div className="v-fields">{steps.map((step,j)=><button type="button" className="info text-left" key={step} onClick={()=>go(j)}><b>{step}</b><small>{errors[j]?'Нужно исправить':j===5&&!c.tools.length?'Без инструментов':'Готово'}</small></button>)}</div>
+ <p>Выбрано · {c.contacts.length}　Исключено · {c.contacts.length-audience.length}　Доступно · {audience.length}</p>
+ <b>Новых звонков в очереди · {audience.filter(t=>!d.voice.queue.some(q=>q.campaign===c.id&&q.contact===t.id)&&!d.calls.some(a=>a.campaign===c.id&&a.contact===t.id)).length}</b>
+ <small>Повторно не добавляем тех, кто уже в очереди или кому звонили в этой кампании. При запуске сохранится новая версия настроек.</small></article>
+ <details><summary>Предпросмотр конфигурации</summary><Preview c={c}/></details><p>Тест воспроизводит сценарий без звонка клиенту и без добавления в очередь.</p><Secondary on={()=>show(!test)}>{test?"Закрыть тест":"Тестовый звонок"}</Secondary>{test&&<Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})} initialTest/>}</>}
  {errors.map((e,j)=>e&&(i===6||i===j)?<button key={j} className="err text-left" onClick={()=>go(j)}>{steps[j]} · {e}</button>:null)}
- <div className="line"><Secondary disabled={!i} on={()=>go(i-1)}>Назад</Secondary>{i<6?<B onClick={()=>go(i+1)}>Продолжить<ChevronRight/></B>:<B disabled={errors.some(Boolean)} onClick={launch}>{c.schedule>zoned(c.zone||'UTC')?'Запланировать':'Запустить кампанию'}</B>}</div>
+ <div className="line"><Secondary disabled={!i} on={()=>go(i-1)}>Назад</Secondary>{i<6?<B onClick={()=>go(i+1)}>Продолжить<ChevronRight/></B>:<B disabled={test||errors.some(Boolean)} onClick={launch}>{c.schedule>zoned(c.zone||'UTC')?'Запланировать':'Запустить кампанию'}</B>}</div>
  </div></div></>
 }

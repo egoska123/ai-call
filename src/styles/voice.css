@@ -266,3 +266,9 @@ input[type="file"],
     font-size: 12px;
   }
 }
+
+@media (min-width:768px){
+ .result-view .gridbox table:not(.folded){table-layout:auto}
+ .result-view .gridbox table:not(.folded) :is(td,th){min-width:8rem;max-width:19rem;overflow-wrap:break-word;word-break:normal}
+ .result-view .gridbox table:not(.folded) :is(td,th):first-child{position:sticky;left:0;z-index:1;background:var(--background);min-width:11rem;border-right:1px solid var(--border)}
+}

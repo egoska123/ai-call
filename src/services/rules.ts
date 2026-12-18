@@ -44,7 +44,7 @@ export function invalid(f:SchemaField,v:Values[string]){
  if(f.type==='enum')return !f.options?.split(',').map(x=>x.trim()).includes(String(v))
  return false
 }
-export function decide(c:CampaignConfig,x:ScenarioExecution,technical:Technical){
+export function decide(c:CampaignConfig,x:ScenarioExecution,technical:Technical,matched?:string[]){
  let stage='',next:Next='complete',decision:Decision='active',tool=''
  const intent=x.intent.toLowerCase(),ban=/не звоните|не звонить|удалите номер/.test(intent)
  const matches=(r:BusinessRule)=>{
@@ -60,6 +60,7 @@ export function decide(c:CampaignConfig,x:ScenarioExecution,technical:Technical)
  return !r.conditions.length||r.conditions[r.join==='AND'?'every':'some'](check)
  }
  const rules=[...c.rules].sort((a,b)=>Number(!a.conditions.length)-Number(!b.conditions.length)||b.priority-a.priority)
+ if(matched)matched.push(...rules.filter(r=>r.conditions.length&&matches(r)).map(r=>r.id))
  const actions=rules.find(matches)?.actions||[]
  for(const a of actions){
  if(a.kind==='Этап')stage=a.value

@@ -31,10 +31,10 @@ export function Agents(){
  {tab===5&&campaigns(r).map(c=><Ref key={c.id} k="campaigns" id={c.id}/>)}
  <B disabled={!r.name.trim()||!r.voice} onClick={()=>{save('agents',{...r,version:String(Number(r.version||0)+1)});nav(params.get('return')?.startsWith('/campaigns/new')?params.get('return')!:'/agents')}}>Сохранить агента</B></>
 }
-export function Resources({api=false}:{api?:boolean}){
+export function Resources({api=false,names=[]}:{api?:boolean,names?:string[]}){
  const d=useDB(s=>s.d),[p,set]=useSearchParams(),k=api?'tools':'knowledge',rows=d.voice[k],id=p.get('resource'),[tab,select]=useState(0),[query,search]=useState(''),[response,show]=useState(''),[key,assign]=useState<string>(uid)
  const [r,put]=useState<Row>({id:''})
- function closeResource(){p.delete('resource');set(p)}function open(a:Row){put(a);select(0);show('');search('');p.set('resource',a.id);set(p)}
+ function closeResource(){p.delete('resource');set(p)}function open(a:Row){pick('');choose('');put(a);select(0);show('');search('');p.set('resource',a.id);set(p)}
  const row=r.id===id?r:get(rows,id||'')
  const fields:Record<string,string|[string,string|string[]]>[]= [
  {name:'Название',description:'Назначение',mode:['Доступ',['Чтение','Запись']],condition:'Условия вызова'},
@@ -44,11 +44,20 @@ export function Resources({api=false}:{api?:boolean}){
  {schema:'Схема ответа',response:['Ответ JSON','textarea'],mapping:'Сопоставление · Поле=ключ JSON'},
  {timeout:['Таймаут, мс','number'],ms:['Задержка, мс','number'],code:'HTTP-статус',error:'При ошибке'}
  ]
+ const [target,pick]=useState(''),[path,choose]=useState('')
+ function paths(value:unknown,prefix=''):string[]{
+ if(!value||typeof value!=='object')return prefix?[prefix]:[]
+ return Object.entries(value).flatMap(([k,v])=>paths(v,prefix?prefix+'.'+k:k))
+ }
+ let keys:string[]=[]
+ try{keys=paths(JSON.parse(row?.response||'{}'))}catch{}
  const archive:Row[]=JSON.parse(row.versions||'[]')
  const connections=d.campaigns.filter(c=>config(d,c)?.[k].includes(row.id))
  return <><Grid rows={rows} actions={<B onClick={()=>open({id:uid(),name:'',method:'GET',mode:'Чтение',timeout:'3000',response:'{}',type:'Текст'})}>{api?'Создать инструмент':'Добавить источник'}</B>} cols={{Название:[a=><button className="ref" onClick={()=>open(a)}>{a.name}</button>,a=>a.name],Тип:api?'method':'type',Описание:'description',Версия:'version',Обновлено:'updated'}}/>
  {id&&row.id&&<Panel side title={api?'API · симуляция':'Источник знаний'} close={()=>closeResource()}>
  {api?<><p>Только демонстрационные значения. Не вводите секреты.</p><Switch items={['Основное','Запрос','Авторизация','Входные параметры','Ответ и сопоставление','Ошибки','Тестирование']} value={tab} on={select}/>
+ {tab===4&&names.length>0&&<article><h3>Заполнить поле из ответа</h3><p>Введите пример ответа ниже и выберите, куда записать значение.</p><Field label="Ключ из ответа" options={keys} value={path} on={choose}/><Field label="Поле контакта" options={names} value={target} on={pick}/>
+ <Secondary disabled={!keys.includes(path)||!names.includes(target)} on={()=>put({...row,mapping:[...(row.mapping||'').split(/[;\n]/).filter(l=>l.trim()&&l.split('=')[0].trim()!==target),target+'='+path].join(';')})}>Связать поля</Secondary></article>}
  {tab<6?<Fields row={row} on={put} fields={fields[tab]}/>:<><Field label="idempotency_key" value={key} on={s=>{assign(s);show('')}}/><Secondary on={()=>{const result=mockApi(row,key,!!response);show(JSON.stringify({method:row.method,url:row.url,query:row.query,body:row.body,...result},null,2))}}>Тест запроса</Secondary><pre>{response}</pre></>}</>:<>
  <Fields row={row} on={put} fields={{name:'Название',description:'Описание',type:['Тип',['CSV','JSON','Markdown','FAQ','Текст','Каталог','Прайс-лист','Таблица','Справочник','Инструкции','Условия сотрудничества']],content:['Содержимое','textarea']}}/>
  <input type="file" accept=".csv,.md,.txt,.json" onChange={async e=>{const f=e.target.files?.[0];if(f&&f.size<=150000)put({...row,content:await f.text()});else toast.error('До 150 КБ')}}/>
