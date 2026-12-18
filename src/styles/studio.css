@@ -58,6 +58,58 @@
   --feature-text: #181720;
   --link: #9cb8ff;
 }
+/* Application surfaces and portalled menus share the same scrollbar.
+   Keep the hit area wider than the visible thumb. */
+@media (forced-colors: none) {
+  :root {
+    --scroll-thumb: color-mix(in srgb, var(--color-muted-foreground) 62%, transparent);
+    --scroll-hover: color-mix(in srgb, var(--color-muted-foreground) 88%, transparent);
+  }
+
+  @supports selector(::-webkit-scrollbar) {
+    /* Radix hides its own viewport scrollbar by default. */
+    [data-slot="select-viewport"][data-radix-select-viewport] {
+      scrollbar-width: auto;
+    }
+    [data-slot="select-viewport"][data-radix-select-viewport]::-webkit-scrollbar {
+      display: block;
+    }
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+      background: transparent;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+    ::-webkit-scrollbar-thumb {
+      min-width: 32px;
+      min-height: 32px;
+      border: 2px solid transparent;
+      border-radius: 999px;
+      background: var(--scroll-thumb) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: var(--scroll-hover);
+    }
+    ::-webkit-scrollbar-thumb:active {
+      background-color: var(--color-muted-foreground);
+    }
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    *,
+    [data-slot="select-viewport"][data-radix-select-viewport] {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;
+    }
+  }
+}
+
 body {
   background: var(--canvas);
   font-variant-numeric: tabular-nums;
@@ -256,6 +308,8 @@ body {
   display: grid;
   max-height: 53dvh;
   overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 6px;
 }
 .jump-list a {
   display: flex;

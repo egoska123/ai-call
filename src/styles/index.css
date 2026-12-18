@@ -322,7 +322,6 @@ article,
   overflow-x: auto;
   max-width: 100%;
   border-bottom: 1px solid var(--border);
-  scrollbar-width: thin;
 }
 .page-tabs [data-slot="tabs-list"] {
   padding: 0 0 4px;

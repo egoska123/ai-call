@@ -93,13 +93,7 @@
 }
 [data-slot="select-viewport"][data-radix-select-viewport] {
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--color-muted-foreground) 42%, transparent) transparent;
   min-width: 0;
-}
-[data-slot="select-viewport"][data-radix-select-viewport]::-webkit-scrollbar {
-  display: block;
-  width: 5px;
 }
 [data-slot="select-scroll"] {
   display: grid;
