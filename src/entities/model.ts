@@ -119,7 +119,7 @@ export const keys = [
   "consents",
 ] as const;
 export type Key = (typeof keys)[number];
-export type DB = Record<Key, Row[]>;
+export type DB = Record<Key, Row[]> & {voice:import('./voice').Voice};
 export const uid = () => crypto.randomUUID();
 export const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 export const date = (n = 0) =>
