@@ -1,0 +1,36 @@
+import {B,Link,Ref,Switch,useTab,useState,Panel,Empty} from '@/components/shared/common'
+import {Grid} from '@/components/shared/Grid'
+import {Field,Fields,Secondary} from '@/features/fields'
+import {Contacts} from '@/features/Audience'
+import {useDB,change,save,toggle} from '@/stores/useDB'
+import {uid,date,get,fmt,duration,type Row} from '@/entities/model'
+import {config,zoned,waitReason,dial,normalize} from '@/services/engine'
+import {useSearchParams} from 'react-router-dom'
+import {toast} from 'sonner'
+export function useCampaign(){
+ const [p]=useSearchParams()
+ return p.get('campaign')??sessionStorage.campaign??''
+}
+function Profiles(){
+ const d=useDB(s=>s.d),[r,put]=useState<Row>()
+ return <><B className="self-end" onClick={()=>put({id:uid(),name:'',provider:'',type:'SIP',lines:'2',status:'Отключён'})}>Добавить подключение</B><div className="cards">{d.telephony.map(t=><article key={t.id}><h2>{t.provider}</h2><p>{t.type||'SIP'} · {t.status} · симуляция</p><p>{t.name} · {t.lines} линий</p><Secondary on={()=>put(t)}>Настроить</Secondary></article>)}</div>
+ {r&&<Panel side title="Подключение ОАТС · симуляция" close={()=>put(undefined)}>
+ <p>Нет соединения с провайдером. Используйте демонстрационные данные без паролей.</p>
+ <Fields row={r} on={a=>put({...a,status:'Отключён'})} fields={{provider:'Название подключения',type:['Тип',['SIP','API']],host:'Адрес узла без авторизации',name:'CallerID / DID',numbers:'Другие номера через запятую',lines:['Линии','number'],stop:['Стоп-лист номеров через запятую','textarea']}}/>
+ <p>{r.status}</p><Secondary on={()=>put({...r,name:r.name||'+70000000001',numbers:'+70000000002,+70000000003',status:'Отключён'})}>Получить демономера</Secondary>
+ <Secondary on={()=>{const ok=!!r.type&&!!r.provider.trim()&&[r.name,...(r.numbers||'').split(',').filter(Boolean)].every(n=>normalize(n))&&Number.isInteger(+r.lines)&&+r.lines>0&&!/[@?]/.test(r.host||'');put({...r,status:ok?'Подключён':'Ошибка'});if(!ok)toast.error('Проверьте название, адрес, номера и линии')}}>Проверить подключение</Secondary>
+ <Secondary disabled={r.status!=='Подключён'} on={()=>toast.success('Симуляция · линия доступна, исходящий номер '+r.name)}>Тестовый звонок</Secondary>
+ <B disabled={r.status!=='Подключён'} onClick={()=>{save('telephony',r);put(undefined)}}>Сохранить</B></Panel>}</>
+}
+export function Telephony(){
+ const d=useDB(s=>s.d),sim=useDB(s=>s.sim),[tab,set]=useTab(),id=useCampaign()
+ const queue=d.voice.queue.filter(q=>!id||q.campaign===id),calls=d.calls.filter(x=>x.live&&(!id||x.campaign===id)),callbacks=queue.filter(q=>q.type==='Перезвон')
+ const [edit,select]=useState(''),[due,time]=useState(''),item=queue.find(q=>q.id===edit)
+ const rows:Row[]=[...tab?[]:calls.map(x=>({id:x.id,contact:x.contact,campaign:x.campaign,type:d.voice.attempts[x.id]?.type||'Первичный',status:x.status+' · '+duration(+x.duration),attempt:String(d.voice.attempts[x.id]?.attempt||1),due:x.created,live:'1'})),...(tab?callbacks:queue).map(q=>({...q,attempt:String(q.attempt),status:waitReason(d,q)||'В очереди'}))]
+ return <><div className="metrics">{['В очереди','Активные звонки','Перезвоны','Доступные линии'].map((l,i)=><div key={l}>{l}<strong>{[queue.length,calls.length,callbacks.length,Math.max(0,d.telephony.reduce((n,t)=>n+(t.status==='Подключён'?+t.lines:0),0)-d.calls.filter(x=>x.live).length)][i]}</strong></div>)}</div>
+ <Switch items={['Очередь','Перезвоны','Контактные базы','Подключения']} value={tab} on={set}/>
+ {tab===3?<Profiles/>:tab===2?<Contacts/>:<Grid rows={rows} actions={<Secondary on={toggle}>{sim?'Пауза симуляции':'Продолжить симуляцию'}</Secondary>} cols={{Контакт:[r=>r.live?<Link className="ref" to={'/calls/'+r.id}>{get(d.contacts,r.contact).name}</Link>:<button className="ref" onClick={()=>{select(r.id);time(r.due)}}>{get(d.contacts,r.contact).name}</button>,r=>get(d.contacts,r.contact).name],Статус:'status',Телефон:[r=>get(d.contacts,r.contact).phone,r=>get(d.contacts,r.contact).phone],Кампания:[r=><Ref k="campaigns" id={r.campaign}/>,r=>get(d.campaigns,r.campaign).name],Агент:[r=>get(d.agents,get(d.campaigns,r.campaign).agent).name],Номер:[r=>{const c=config(d,get(d.campaigns,r.campaign));return c?.number||get(d.telephony,c?.profile).name}],Тип:'type',Попытка:'attempt',Время:[r=>fmt(r.due),r=>r.due],Последний:[r=>get(d.calls,r.previous).status||'—']}}/>}
+ {item&&<Panel side title={item.type+' · '+get(d.contacts,item.contact).name} close={()=>select('')}><p>{item.reason}</p>{item.previous&&<Ref k="calls" id={item.previous} label="Предыдущий разговор"/>}<Field label={'Время · '+config(d,get(d.campaigns,item.campaign)).zone} type="datetime-local" value={due} on={time}/><B disabled={!due} onClick={()=>{change(()=>item.due=due,'Время изменено');select('')}}>Перенести</B>
+ <Secondary on={()=>{const q={...item,due:zoned(config(d,get(d.campaigns,item.campaign)).zone)},reason=waitReason(d,q);if(reason||!sim)return toast.error(reason||'Симуляция приостановлена');change(db=>dial(db,q));select('')}}>Запустить сейчас</Secondary><Secondary on={()=>{change(db=>db.voice.queue=db.voice.queue.filter(q=>q.id!==edit),'Звонок отменён');select('')}}>Отменить звонок</Secondary></Panel>}</>
+}
+
