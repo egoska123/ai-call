@@ -1,3 +1,5 @@
+import {demo} from "@/mocks/demo"
+import {migrate} from "@/mocks/templates"
 import {
   type DB,
   type Key,
@@ -14,28 +16,28 @@ import { toast } from "sonner";
 const storage = "agro-demo-v1";
 interface Repository {
   load(): DB;
-  save(d: DB): void;
+  save(d: DB): boolean;
   reset(): void;
 }
 export const repository: Repository = {
   load() {
     try {
-      return JSON.parse(localStorage.getItem(storage) || "null") || seed();
+      const raw=localStorage.getItem(storage);return raw?migrate(JSON.parse(raw)):demo();
     } catch {
-      return seed();
+      return demo();
     }
   },
   save(d) {
     try {
-      localStorage.setItem(storage, JSON.stringify(d));
+      localStorage.setItem(storage, JSON.stringify(d));return true;
     } catch {
-      toast.error("Недостаточно места для локального сохранения");
+      toast.error("Недостаточно места для локального сохранения");return false;
     }
   },
   reset() {
-    localStorage.removeItem("sim");
+    window.dispatchEvent(new Event("resetVoice"));localStorage.removeItem("sim");
     localStorage.removeItem(storage);
-    location.assign("/dashboard");
+    location.assign("/campaigns");
   },
 };
 export function update(d: DB, k: Key, r: Row): DB {
