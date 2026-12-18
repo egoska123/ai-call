@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { Select as SelectPrimitive } from "radix-ui";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "@/components/ui/icons";
 import "@/styles/select.css";
 
 export const Select = SelectPrimitive.Root;

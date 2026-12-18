@@ -1,3 +1,4 @@
+import { ArrowRight } from "@/components/ui/icons";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useEffect } from "react";
 import { useDB, save, toggle } from "@/stores/useDB";
@@ -555,7 +556,7 @@ export function Live({ campaign }: { campaign?: string }) {
                   </b>
                 )}
                 <b className="err">{r.attention}</b>
-                <span className="ref">Транскрипция →</span>
+                <span className="ref">Транскрипция <ArrowRight className="inline-icon" size={16}/></span>
               </button>
               {controls(r)}
             </article>

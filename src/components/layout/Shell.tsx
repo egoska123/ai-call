@@ -13,7 +13,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { VoiceMark, WorkspaceTools } from "./WorkspaceTools";
-import { Users, PhoneCall, Columns3, History, ChevronLeft } from "lucide-react";
+import { Users, PhoneCall, Columns3, History, ChevronLeft } from "@/components/ui/icons";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, type ReactNode } from "react";
 import { Switch, Select } from "@/components/shared/common";

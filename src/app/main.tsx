@@ -1,3 +1,4 @@
+import { Success, Failure, Warning, InfoIcon, Loading, X } from "@/components/ui/icons";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
@@ -33,6 +34,14 @@ function App() {
         <Route path="*" element={<Navigate replace to="/campaigns" />} />
       </Routes>
       <Toaster
+        icons={{
+          success: <Success size={18}/>,
+          error: <Failure size={18}/>,
+          warning: <Warning size={18}/>,
+          info: <InfoIcon size={18}/>,
+          loading: <Loading size={18} className="animate-spin"/>,
+          close: <X size={14}/>,
+        }}
         toastOptions={{
           style: {
             background: "var(--color-card)",

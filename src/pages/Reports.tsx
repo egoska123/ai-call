@@ -1,3 +1,4 @@
+import { DisclosureSummary } from "@/components/ui/disclosure";
 import {
   AreaChart,
   Area,
@@ -356,7 +357,7 @@ function Insights({ rows, small = false }: { rows: Row[]; small?: boolean }) {
           <Ref
             k="calls"
             id={c.id}
-            label={get(d.companies, c.company).name + " →"}
+            label={<>{get(d.companies, c.company).name} <ArrowRight className="inline-icon" size={16}/></>}
           />
         </div>
       );
@@ -414,10 +415,10 @@ export function Dashboard() {
         <Campaigns small />
       </article>
       <details className="more">
-        <summary>Дополнительные показатели и события</summary>
+        <DisclosureSummary>Дополнительные показатели и события</DisclosureSummary>
         <KPI rows={rows} prev={prev} extra />{" "}
         <Link className="ref" to="/analytics">
-          Все результаты звонков →
+          Все результаты звонков <ArrowRight className="inline-icon" size={16}/>
         </Link>
         <div className="two">
           <Insights rows={arr} small />
@@ -455,7 +456,7 @@ function Analysis({ arr, old, tab }: { arr: Row[]; old: Row[]; tab: number }) {
           Причина: "reason",
           Сценарий: [
             (r) => (
-              <Link to={"/agents/" + r.agent + "?tab=3"}>Редактировать →</Link>
+              <Link to={"/agents/" + r.agent + "?tab=3"}>Редактировать <ArrowRight className="inline-icon" size={16}/></Link>
             ),
           ],
         }}
@@ -487,7 +488,7 @@ function Analysis({ arr, old, tab }: { arr: Row[]; old: Row[]; tab: number }) {
           Дозвон: "reach",
           Длительность: "time",
           Отказы: "refused",
-          [stages[step] + " →"]: "step",
+          [stages[step] + " · переход"]: "step",
         }}
       />
     );

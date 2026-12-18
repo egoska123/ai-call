@@ -1,3 +1,4 @@
+import { ArrowRight } from "@/components/ui/icons";
 import { useLocation } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import {
@@ -165,7 +166,7 @@ function Answer({ m }: { m: Row }) {
                   : "/calls" + (m.campaign ? "?campaign=" + m.campaign : "")
             }
           >
-            Подробнее →
+            Подробнее <ArrowRight className="inline-icon" size={16}/>
           </Link>
         </>
       )}

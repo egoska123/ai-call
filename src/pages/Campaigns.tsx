@@ -1,3 +1,4 @@
+import { ArrowRight } from "@/components/ui/icons";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   type Row,
@@ -489,7 +490,7 @@ export function Campaign() {
             <h2>{r.scenario}</h2>
             {r.questions}
             <Link to={"/agents/" + r.agent + "?tab=3"}>
-              Редактировать сценарий →
+              Редактировать сценарий <ArrowRight className="inline-icon" size={16}/>
             </Link>
           </article>,
           <article>
@@ -502,7 +503,7 @@ export function Campaign() {
                 Интервал: r.interval,
               }}
             />
-            <Link to={"/campaigns/new?edit=" + id}>Редактировать →</Link>
+            <Link to={"/campaigns/new?edit=" + id}>Редактировать <ArrowRight className="inline-icon" size={16}/></Link>
           </article>,
         ][tab]
       }

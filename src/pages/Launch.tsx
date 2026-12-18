@@ -1,3 +1,4 @@
+import { DisclosureSummary } from "@/components/ui/disclosure";
 import {
   B,
   Switch,
@@ -33,7 +34,7 @@ import {
   Square,
   NotebookPen,
   AudioLines,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { StatusTile } from "@/components/shared/Metrics";
 import { Progress } from "@/components/ui/progress";
 import { CampaignOverview } from "@/features/CampaignOverview";
@@ -337,7 +338,7 @@ export function Campaign() {
             data={{ Расписание: c.start + " – " + c.end + " · " + c.zone, Сценарий: c.scenario.name }}
           />
           <details>
-            <summary>Все настройки кампании</summary>
+            <DisclosureSummary>Все настройки кампании</DisclosureSummary>
             <Preview c={c} />
           </details>
           <div className="row">
@@ -397,7 +398,7 @@ export function Wizard(){
  <p>Выбрано · {c.contacts.length}　Исключено · {c.contacts.length-audience.length}　Доступно · {audience.length}</p>
  <b>Новых звонков в очереди · {audience.filter(t=>!d.voice.queue.some(q=>q.campaign===c.id&&q.contact===t.id)&&!d.calls.some(a=>a.campaign===c.id&&a.contact===t.id)).length}</b>
  <small>Повторно не добавляем тех, кто уже в очереди или кому звонили в этой кампании. При запуске сохранится новая версия настроек.</small></article>
- <details open><summary>Предпросмотр конфигурации</summary><Preview c={c}/></details><p>Тест воспроизводит сценарий без звонка клиенту и без добавления в очередь.</p><Secondary on={()=>show(!test)}>{test?"Закрыть тест":"Текстовая симуляция"}</Secondary>{test&&<Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})} initialTest/>}</>}
+ <details open><DisclosureSummary>Предпросмотр конфигурации</DisclosureSummary><Preview c={c}/></details><p>Тест воспроизводит сценарий без звонка клиенту и без добавления в очередь.</p><Secondary on={()=>show(!test)}>{test?"Закрыть тест":"Текстовая симуляция"}</Secondary>{test&&<Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})} initialTest/>}</>}
  {errors.map((e,j)=>e&&(i===6||i===j)?<button key={j} className="err text-left" onClick={()=>go(j)}>{steps[j]} · {e}</button>:null)}
  <div className="line"><Secondary disabled={!i} on={()=>go(i-1)}>Назад</Secondary>{i<6?<B onClick={()=>go(i+1)}>Продолжить<ChevronRight/></B>:<B disabled={test||errors.some(Boolean)} onClick={launch}>{c.schedule>zoned(c.zone||'UTC')?'Запланировать':'Запустить кампанию'}</B>}</div>
  </div></div></>

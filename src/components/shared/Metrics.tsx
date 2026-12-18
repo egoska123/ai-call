@@ -1,5 +1,5 @@
-import type { LucideIcon } from "lucide-react";
-import { ArrowUpRight, Check } from "lucide-react";
+import type { AppIcon } from "@/components/ui/icons";
+import { ArrowUpRight, Check } from "@/components/ui/icons";
 import { Link } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 
@@ -29,7 +29,7 @@ function Wave({ tone }: { tone: Tone }) {
   );
 }
 
-type Metric = { label: string; value: number; icon: LucideIcon };
+type Metric = { label: string; value: number; icon: AppIcon };
 
 export function StatusTile({
   label,

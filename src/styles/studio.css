@@ -1137,3 +1137,57 @@ body {
     justify-content: center;
   }
 }
+
+/* Native disclosure controls use the same icon and spacing inside dialogs and pages. */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+[data-slot="disclosure-summary"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 4px;
+  border-radius: 8px;
+  line-height: 1.4;
+}
+[data-slot="disclosure-summary"] > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.disclosure-chevron {
+  flex: none;
+  color: var(--color-muted-foreground);
+  transition: transform 160ms ease, color 120ms;
+}
+details[open] > summary > .disclosure-chevron {
+  transform: rotate(90deg);
+  color: var(--link);
+}
+[data-slot="disclosure-summary"]:hover {
+  background: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+}
+.inline-icon {
+  display: inline-block;
+  vertical-align: -0.18em;
+  flex: none;
+}
+.canvas .react-flow__controls-button svg[data-icon] {
+  fill: none;
+  width: 17px;
+  height: 17px;
+  max-width: none;
+  max-height: none;
+}
+.canvas .react-flow__controls-button {
+  width: 34px;
+  height: 34px;
+}
+@media (max-width: 700px) {
+  [data-slot="disclosure-summary"] {
+    min-height: 40px;
+  }
+}

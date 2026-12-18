@@ -1,3 +1,4 @@
+import { DisclosureSummary } from "@/components/ui/disclosure";
 import type {RepeatableGroup,ItemMapping} from '@/entities/voice'
 import {ResponseExample} from '@/features/ResponseExample'
 import {B,Link,Switch,useState,Input,Panel,PageActions,Empty,Info,Ref} from '@/components/shared/common'
@@ -18,7 +19,7 @@ export function Agents(){
  const [r,put]=useState<Row>(()=>id&&id!=='new'?get(d.agents,id):{id:uid(),name:'',voice:'Анна',lang:'ru-RU',speed:'1',status:'Готов',intro:'Добрый день! Удобно говорить?'})
  const campaigns=(a:Row)=>d.campaigns.filter(x=>x.agent===a.id&&active(x))
  const calls=(a:Row)=>d.calls.filter(x=>x.agent===a.id&&!x.live)
- const actions=(a:Row)=><div className="row"><Secondary on={()=>nav('/agents/'+a.id+'?test')}>Тестировать</Secondary><Secondary on={()=>nav('/agents/'+a.id)}>Настроить</Secondary><details><summary>Ещё</summary><div className="stack"><button onClick={()=>save('agents',{...a,id:uid(),name:a.name+' · копия',created:date()})}>Дублировать</button><button onClick={()=>save('agents',{id:a.id,archived:'1'})}>Архивировать</button></div></details></div>
+ const actions=(a:Row)=><div className="row"><Secondary on={()=>nav('/agents/'+a.id+'?test')}>Тестировать</Secondary><Secondary on={()=>nav('/agents/'+a.id)}>Настроить</Secondary><details><DisclosureSummary>Ещё</DisclosureSummary><div className="stack"><button onClick={()=>save('agents',{...a,id:uid(),name:a.name+' · копия',created:date()})}>Дублировать</button><button onClick={()=>save('agents',{id:a.id,archived:'1'})}>Архивировать</button></div></details></div>
  const rows=d.agents.filter(a=>active(a)&&a.name.toLowerCase().includes(q.toLowerCase()))
  if(!id)return <><PageActions><Input placeholder="Поиск по имени" className="max-w-64" value={q} onChange={e=>input(e.target.value)}/><B asChild><Link to="new">Создать агента</Link></B></PageActions>
  <div className="cards agents">{rows.map(a=><article key={a.id}>
@@ -114,7 +115,7 @@ export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api
  })}</article>}
  {[ [0],[1,2,3],[4],[5] ][tab].map(i=><div key={i} className="stack">
  <Fields row={row} on={updateSettings} fields={Object.fromEntries(Object.entries(fields[i]).filter(([k])=>!advanced.includes(k)))}/>
- {Object.keys(fields[i]).some(k=>advanced.includes(k))&&<details><summary>{i===3?'Дополнительные параметры':'Расширенные настройки'}</summary>
+ {Object.keys(fields[i]).some(k=>advanced.includes(k))&&<details><DisclosureSummary>{i===3?'Дополнительные параметры':'Расширенные настройки'}</DisclosureSummary>
  <Fields row={row} on={updateSettings} fields={Object.fromEntries(Object.entries(fields[i]).filter(([k])=>advanced.includes(k)))}/>
  </details>}</div>)}
  <div hidden={tab!==3}><ApiTest key={row.id+revision} row={row} report={message=>mark({...lastTest,[row.id]:message})}/></div></>:<>

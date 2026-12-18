@@ -18,7 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Columns3,
+  ArrowDown, ArrowUp, Columns3,
   Download,
   ChevronRight,
   ChevronLeft,
@@ -211,8 +211,8 @@ export function Grid({
                       !compact &&
                       (c.column.getIsSorted()
                         ? c.column.getIsSorted() === "asc"
-                          ? " ↑"
-                          : " ↓"
+                          ? <ArrowUp className="inline-icon" size={14}/>
+                          : <ArrowDown className="inline-icon" size={14}/>
                         : null)}
                   </TableHead>
                 ))}

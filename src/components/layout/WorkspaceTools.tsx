@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Moon, Sun, Search, ArrowUpRight, Users, AudioLines, Pause, Play } from "lucide-react";
+import { Moon, Sun, Search, ArrowUpRight, Users, AudioLines, Pause, Play } from "@/components/ui/icons";
 import { Input, Link, B, Panel } from "@/components/shared/common";
 import { active } from "@/entities/model";
 import { toggle, useDB } from "@/stores/useDB";

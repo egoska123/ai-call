@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Users, ListOrdered, PhoneCall, PhoneForwarded } from "lucide-react";
+import { Users, ListOrdered, PhoneCall, PhoneForwarded } from "@/components/ui/icons";
 import { day, fmt, outcomes, type Row } from "@/entities/model";
 import { useDB } from "@/stores/useDB";
 import { MetricCard } from "@/components/shared/Metrics";

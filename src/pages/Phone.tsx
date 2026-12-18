@@ -1,5 +1,5 @@
 import {MetricCard} from '@/components/shared/Metrics'
-import {ListOrdered,AudioLines,PhoneForwarded,RadioTower} from 'lucide-react'
+import {ListOrdered,AudioLines,PhoneForwarded,RadioTower} from '@/components/ui/icons'
 import {label as statusLabel} from '@/features/status'
 import {B,Select,Link,Ref,Switch,useTab,useState,Panel,Empty} from '@/components/shared/common'
 import {Grid} from '@/components/shared/Grid'

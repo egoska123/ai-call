@@ -1,3 +1,4 @@
+import { DisclosureSummary } from "@/components/ui/disclosure";
 import {useEffect,useRef,useState} from 'react'
 import {type Row,uid} from '@/entities/model'
 import {mockApi,operationId} from '@/services/rules'
@@ -40,13 +41,13 @@ export function ApiTest({row,report}:{row:Row,report:(message:string)=>void}){
  return <>
  <p>Локальный тест · {row.mode||'Чтение'}. Запросы во внешнюю систему не отправляются.</p>
  <article><b>Данные запроса</b><pre>{JSON.stringify(payload,null,2)}</pre></article>
- {write&&<details><summary>Параметры подтверждения</summary>Ожидается поле operation_id в примере ответа. Ключ повтора · {key}</details>}
+ {write&&<details><DisclosureSummary>Параметры подтверждения</DisclosureSummary>Ожидается поле operation_id в примере ответа. Ключ повтора · {key}</details>}
  {conflict&&write&&!busy&&<article><h3>Согласовать замену</h3>
  {options.length?<><p>Варианты из демонстрационного ответа.</p>
  <Field label="Новый вариант" options={options} value={choice} on={v=>{choose(v);approve(false)}}/>
  {choice&&<Check label={'Замена на '+choice+' согласована'} checked={approved} on={approve}/>}</>:<p>Добавьте список альтернатив options в пример ответа и повторите тест.</p>}</article>}
  <Secondary disabled={busy||done||(conflict&&write&&!approved)} on={run}>{done?'Запись завершена':busy?'Ожидание…':conflict&&write?'Проверить замену':'Тест запроса'}</Secondary>
  <pre role="status">{message}</pre>
- {message&&!busy&&<details><summary>Пример ответа</summary><pre>{row.response}</pre></details>}
+ {message&&!busy&&<details><DisclosureSummary>Пример ответа</DisclosureSummary><pre>{row.response}</pre></details>}
  </>
 }

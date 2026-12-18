@@ -1,3 +1,4 @@
+import { ArrowRight } from "@/components/ui/icons";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   B,
@@ -385,7 +386,7 @@ export function Notifications() {
             <b>{n.name}</b>
             <span className="row">
               {fmt(n.created)}
-              {n.status === "Новое" && <Badge s="Новое" />} →
+              {n.status === "Новое" && <Badge s="Новое" />} <ArrowRight className="inline-icon" size={16}/>
             </span>
           </Link>
         ))}
