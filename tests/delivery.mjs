@@ -1,3 +1,4 @@
+import { choose } from './select.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome'})
@@ -27,10 +28,10 @@ try{
  await go('/results?campaign=k0&tab=1')
  await p.locator('.filters summary').click()
  const stage=p.getByLabel('Этап',{exact:true})
- await stage.selectOption({label:'Будет продавать позже'})
- await p.getByLabel('Все записи').selectOption({label:'На проверке'})
+ await choose(stage, 'Будет продавать позже')
+ await choose(p.getByLabel('Все записи'), 'На проверке')
  await p.getByText('Сбросить фильтры').click()
- assert.equal(await stage.inputValue(),'')
+ assert.equal(await stage.innerText(),'Этап')
  const sample=await p.evaluate(()=>JSON.parse(localStorage.getItem('agro-demo-v1')))
  const version=sample.voice.versions.find(v=>v.config.id==='k0')
  const c=version.config

@@ -23,9 +23,6 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.scope select {
-  max-width: min(100%, 340px);
-}
 .workspace,
 .workspace *:not(svg, svg *) {
   overflow-wrap: anywhere;
@@ -250,9 +247,6 @@ input[type="file"],
   .demo-tag {
     grid-row: 1;
     grid-column: 3;
-  }
-  .scope select {
-    width: 100%;
   }
   .flow-side {
     position: static;

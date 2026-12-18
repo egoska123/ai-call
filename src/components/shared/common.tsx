@@ -3,6 +3,13 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Select as SelectRoot,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Sheet,
   SheetContent,
   SheetTitle,
@@ -170,37 +177,67 @@ export function Switch({
 export type Options = (string | Row)[];
 export type Fields = Record<string, [string, (Options | string)?, boolean?]>;
 export function Select({
+  id,
   label,
   opts,
   v,
   on,
   required = false,
+  clearLabel = label,
 }: {
+  id?: string;
   label: string;
   opts: Options;
   v?: string;
   on: (s: string) => void;
   required?: boolean;
+  clearLabel?: string;
 }) {
+  // Forms and the queue refresh frequently. Mount option trees only while
+  // interacting, including focus for Radix's closed-trigger typeahead.
+  const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const options = new Map<string, string>();
+  for (const option of opts) {
+    const key = typeof option === "string" ? option : option.id;
+    if (key) options.set(key, typeof option === "string" ? option : option.name || key);
+  }
+  const value = v && options.has(v) ? v : "";
+  // Radix reserves "" for the placeholder. Prefix every key so resetting a
+  // filter is a real menu action, even when IDs come from imported data.
   return (
-    <select
-      aria-label={label}
-      value={v || ""}
-      onChange={(e) => on(e.target.value)}
+    <SelectRoot
+      required={required}
+      open={open}
+      onOpenChange={setOpen}
+      value={required && !value ? "" : ":" + value}
+      onValueChange={(key) => on(key.slice(1))}
     >
-      <option disabled={required} value="">
-        {label}
-      </option>
-      {opts.map((x) =>
-        typeof x === "string" ? (
-          <option key={x}>{x}</option>
-        ) : (
-          <option key={x.id} value={x.id}>
-            {x.name}
-          </option>
-        ),
+      <SelectTrigger
+        id={id}
+        aria-label={label}
+        title={options.get(value) || label}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+      >
+        <SelectValue placeholder={label}>{options.get(value) || label}</SelectValue>
+      </SelectTrigger>
+      {(open || focused) && (
+        <SelectContent aria-label={label}>
+          {!required && <SelectItem value=":">{clearLabel}</SelectItem>}
+          {!options.size && (
+            <SelectItem value="empty" disabled>
+              Нет вариантов
+            </SelectItem>
+          )}
+          {Array.from(options, ([key, text]) => (
+            <SelectItem key={key} value={":" + key} textValue={text}>
+              {text}
+            </SelectItem>
+          ))}
+        </SelectContent>
       )}
-    </select>
+    </SelectRoot>
   );
 }
 export function Editor({
@@ -272,6 +309,7 @@ export function Editor({
               render={({ field }) =>
                 Array.isArray(t) ? (
                   <Select
+                    id={k}
                     required={!opt}
                     label={name}
                     v={field.value}

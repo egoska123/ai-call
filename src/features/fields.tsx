@@ -26,7 +26,9 @@ export function Field({
       <span className="text-xs font-medium text-foreground">{label}</span>
       {options ? (
         <Select
+          id={id}
           label={label}
+          clearLabel="Не выбрано"
           opts={options.map((o) =>
             typeof o === "string" ? o : { id: o.id, name: o.name || o.id },
           )}

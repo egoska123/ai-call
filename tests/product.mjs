@@ -1,3 +1,4 @@
+import { choose } from './select.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome'})
@@ -46,15 +47,15 @@ await p.getByText(/Итог · Будет продавать позже · Пр�
 await go('/campaigns/new?edit=k0&step=4')
 await field('Тест намерения').fill('Нецелевой, не звоните')
 for(const status of ['busy','no_answer']){
- await field('Исход тестового звонка').selectOption(status)
+ await choose(field('Исход тестового звонка'), status==='busy'?'Занято':'Нет ответа')
  await p.getByText('Повторить попытку · Нет отказа').waitFor()
  await p.getByText('Этап · Без этапа').waitFor()
 }
 await go('/results?campaign=k0&tab=1')
 await p.locator('.filters summary').click()
-await field('Следующее действие').selectOption('manager_review')
-await field('Статус отказа').selectOption('active')
-await field('Технический статус').selectOption('answered')
+await choose(field('Следующее действие'), 'Проверить вручную')
+await choose(field('Статус отказа'), 'Нет отказа')
+await choose(field('Технический статус'), 'Ответил')
 await p.locator('tbody button.ref').first().waitFor()
 await click('Очистить фильтры')
 await go('/contacts/base')

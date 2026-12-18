@@ -1,3 +1,4 @@
+import { choose } from './select.mjs'
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
@@ -33,7 +34,7 @@ try {
   await active.click();
   assert.equal(await rows.count(), count);
   await page.locator(".filters summary").click();
-  await page.getByLabel("Статус", { exact: true }).selectOption("На паузе");
+  await choose(page.getByLabel("Статус", { exact: true }), "На паузе");
   assert.equal(await page.locator(".status-tile[aria-pressed=true] .tile-band").innerText(), "На паузе");
   await button("Сбросить фильтры").click();
   assert.equal(await rows.count(), count);
