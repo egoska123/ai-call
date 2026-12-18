@@ -131,7 +131,7 @@ function Layout({ children }: { children: ReactNode }) {
               }
             />
           )}
-          {!id && section !== "campaigns" && path !== "contacts" && (
+          {!id && section !== "campaigns" && path !== "contacts" && !(section === "telephony" && p.get("tab") === "3") && (
             <div className="scope">
               <Select
                 label={section === "results" ? "Выберите кампанию" : "Все кампании"}

@@ -38,9 +38,11 @@ export function Agents(){
  <article>{tab===0&&<><h2>Профиль</h2><Fields row={r} on={put} fields={{name:'Имя',role:'Должность',description:'Описание',intro:'Представление'}}/>
  <h2>Поведение</h2><Fields row={r} on={put} fields={{tone:'Тон',limits:'Ограничения',interrupt:['Перебивания',['Разрешены','Запрещены']],fallback:'Нестандартные вопросы',transfer:'Передача человеку'}}/>
  <small>Сценарий, справочники и правила задаются отдельно в каждой кампании.</small></>}
- {tab===1&&<><Fields row={r} on={put} fields={{voice:['Голос',[...new Set(['Анна','Михаил',r.voice,...(window.speechSynthesis?.getVoices()||[]).map(v=>v.name)])]],lang:['Язык',['ru-RU','en-US']],speed:['Темп','number'],pause:['Пауза, мс','number']}}/><Secondary on={()=>speak(r.intro||'Здравствуйте',r)}>Прослушать системный голос</Secondary></>}
+ {tab===1&&<><h2>Системный голос для примера</h2><p>Этот голос используется только для локального прослушивания. <Link className="ref" to="/telephony?tab=3">Настроить ElevenLabs для звонков</Link></p><Fields row={r} on={put} fields={{voice:['Голос',[...new Set(['Анна','Михаил',r.voice,...(window.speechSynthesis?.getVoices()||[]).map(v=>v.name)])]],lang:['Язык',['ru-RU','en-US']],speed:['Темп','number'],pause:['Пауза, мс','number']}}/><Secondary on={()=>speak(r.intro||'Здравствуйте',r)}>Прослушать системный голос</Secondary></>}
  {tab===2&&<><h2>Текстовая проба</h2><p>{r.intro}</p><Field label="Реплика" value={test} on={ask}/>{test&&<p>{answer}</p>}<Secondary on={()=>speak(answer||'Здравствуйте',r)}>Озвучить пример</Secondary>
- <h2>Голосовой тест</h2><p>Для двустороннего разговора нужен голосовой сервер. Сейчас доступно только системное озвучивание.</p></>}
+ <h2>Голосовой тест</h2><p>Для разговора через WebRTC выберите кампанию этого агента. Сценарий и инструменты загружаются с сервера.</p>
+ {campaigns(r).map(c=><Link className="ref" key={c.id} to={'/campaigns/'+c.id+'?test=voice'}>{c.name}</Link>)}
+ {!campaigns(r).length&&<p>Сохраните агента и назначьте его кампании.</p>}</>}
  </article></div>
  <B disabled={!r.name.trim()||!r.voice} onClick={()=>{save('agents',{...r,version:String(Number(r.version||0)+1)});nav(params.get('return')?.startsWith('/campaigns/new')?params.get('return')!:'/agents')}}>Сохранить агента</B></>
 }

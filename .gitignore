@@ -2,3 +2,5 @@ node_modules
 dist
 *.log
 .tmp*
+.env.local
+.env.*.local

@@ -105,8 +105,9 @@ function advance(d:DB,r:Row){
  if(!x){if(time>=115){r.live='';r.status=outcomes[0];r.stage='6'}else r.stage=String(Math.min(6,Math.floor(time/18)+1));return}
  if(x.post==='processing'){finish(d,r);return}
  const s=version(d,x.version)!,c=s.config,t=get(d.contacts,r.contact)
- if(time<4){x.technical='ringing';return}
  const simulation=x.type==='Перезвон'?'Да':t.simulation||''
+ const ringingTime=x.attempt===1&&['тишина','автоответчик'].includes(simulation)?c.silenceSeconds??8:4
+ if(time<ringingTime){x.technical='ringing';return}
  if(x.attempt===1&&['busy','no_answer','тишина','автоответчик'].includes(simulation)){x.technical=simulation==='busy'?'busy':'no_answer';finish(d,r);return}
  x.technical='answered'
  if(r.manager)return

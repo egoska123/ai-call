@@ -15,7 +15,18 @@ export type Decision='active'|'refused_non_target'|'refused_do_not_call'
 export type RuleCondition={field:string,op:string,value:string,mode?:string}
 export type RuleAction={kind:string,value:string}
 export type BusinessRule={id:string,priority:number,join:'AND'|'OR',conditions:RuleCondition[],actions:RuleAction[]}
-export type CampaignConfig={id:string,name:string,number?:string,instructions?:string,goal:string,description:string,expected:string,contacts:string[],agent:string,scenario:Scenario,schema:DataSchema,funnel:Funnel,rules:BusinessRule[],knowledge:string[],tools:string[],profile:string,start:string,end:string,zone:string,parallel:number,attempts:number,interval:number,schedule:string,stop:string}
+export type Delivery = {
+  caller_id: string
+  timezone: string
+  work_window_start: string
+  work_window_end: string
+  max_retries: number
+  retry_interval_minutes: number
+  silence_hangup_seconds: number
+  post_call_webhook_url: string | null
+  concurrency: number
+}
+export type CampaignConfig={id:string,name:string,number?:string,delivery?:Delivery,serverId?:string,useVoximplant?:boolean,silenceSeconds?:number,postCallWebhook?:string,instructions?:string,goal:string,description:string,expected:string,contacts:string[],agent:string,scenario:Scenario,schema:DataSchema,funnel:Funnel,rules:BusinessRule[],knowledge:string[],tools:string[],profile:string,start:string,end:string,zone:string,parallel:number,attempts:number,interval:number,schedule:string,stop:string}
 export type AgentVersion=Row
 export type KnowledgeBase=Row
 export type ApiTool=Row

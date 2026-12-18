@@ -1,3 +1,6 @@
+import {DeliverySettings,deliveryError,useNumbers} from "@/features/DeliverySettings"
+import {delivery} from "@/services/voiceApi"
+import {VoiceTest} from "@/features/VoiceTest"
 import { DisclosureSummary } from "@/components/ui/disclosure";
 import {
   B,
@@ -49,6 +52,7 @@ const states = [
   "Остановлена",
 ];
 function draft(db: DB, c: CampaignConfig) {
+  c.delivery = delivery(c,c.useVoximplant?"":get(db.telephony,c.profile).name)
   db.voice.drafts[c.id] = structuredClone(c);
   let row = get(db.campaigns, c.id);
   if (!row.id) {
@@ -126,6 +130,7 @@ function Actions({ r, compact = false }: { r: Row; compact?: boolean }) {
               const copy = {
                 ...structuredClone(d.voice.drafts[r.id] || config(d, r)),
                 id: uid(),
+                serverId: undefined,
                 name: r.name + " · копия",
                 schedule: "",
                 stop: "",
@@ -256,7 +261,11 @@ function Preview({ c }: { c: CampaignConfig }) {
         Правила: c.rules.length,
         Справочники: c.knowledge.map((id) => get(d.voice.knowledge, id).name).join(", "),
         Инструменты: c.tools.map((id) => get(d.voice.tools, id).name).join(", "),
-        Номер: c.number || get(d.telephony, c.profile).name,
+        Номер: c.number || (c.useVoximplant?"Не выбран":get(d.telephony, c.profile).name),
+        "Повторы": Math.max(0,c.attempts-1)+" с интервалом "+c.interval+" мин",
+        "Завершение при тишине": (c.silenceSeconds??8)+" с",
+        "Одновременные линии": c.parallel,
+        "Вебхук после звонка": c.postCallWebhook||"Не задан",
         Расписание: c.start + " – " + c.end + " · " + c.zone,
       }}
     />
@@ -267,8 +276,8 @@ export function Campaign() {
     d = useDB((s) => s.d),
     r = get(d.campaigns, id),
     c = config(d, r);
-  const [channel, switchChannel] = useState(0),
-    [params] = useSearchParams(),
+  const [params] = useSearchParams(),
+    [channel, switchChannel] = useState(params.get("test")==="voice"?1:0),
     [run, restart] = useState(0);
   if (!c) return <Empty />;
   const draft = d.voice.drafts[id],
@@ -278,21 +287,14 @@ export function Campaign() {
     return (
       <>
         <div className="line">
-          <h2>Тестирование · {draft ? "черновик" : "активная версия"}</h2>
+          <h2>Тестирование · {channel===1?"серверная версия":draft ? "черновик" : "активная версия"}</h2>
           <Link className="ref" to={"/campaigns/" + id}>
             Вернуться к обзору
           </Link>
         </div>
         <Switch items={["Текстовая симуляция", "Голосовой тест"]} value={channel} on={switchChannel} />
         {channel === 1 ? (
-          <article>
-            <h2>Голосовой тест недоступен</h2>
-            <p>
-              Для двустороннего разговора нужен тестовый канал WebRTC или SIP. Подключение голосового
-              сервера пока отсутствует.
-            </p>
-            <Secondary on={() => switchChannel(0)}>Проверить текстом</Secondary>
-          </article>
+          <VoiceTest campaign={sample.serverId?.trim()||id} onText={()=>switchChannel(0)}/>
         ) : (
           <>
             <article>
@@ -367,11 +369,10 @@ export function Wizard(){
  function patch(values:Partial<CampaignConfig>){edit(c=>Object.assign(c,values))}
  function go(n:number){persist();p.set('step',String(n));p.set('edit',c.id);set(p);window.scrollTo(0,0)}
  const campaign=get(d.campaigns,c.id),published=version(d,campaign.activeVersion)
+ const remote=useNumbers(i===6)
  const audience=eligible(d,c),profile=get(d.telephony,c.profile),agent=get(d.agents,c.agent)
- const errors=[!c.name.trim()||!c.goal.trim()||!agent.id||agent.archived?'Укажите название, цель и доступного агента':'',!audience.length?'Выберите доступные контакты':'',inspect(c.scenario,c)[0]?.message||c.knowledge.some(id=>!get(d.voice.knowledge,id).id)&&'Выберите доступный справочник',schemaErrors(c)[0],c.funnel.some(f=>!f.name.trim())||c.rules.some(r=>!r.actions.length||r.conditions.some(x=>!x.field||!x.op||!['заполнено','пусто'].includes(x.op)&&!x.value)||r.actions.some(a=>!a.kind||a.kind==='Этап'&&!c.funnel.some(f=>f.id===a.value)||a.kind==='API'&&!c.tools.includes(a.value)))?'Проверьте этапы, условия и действия':'',c.tools.some(id=>!get(d.voice.tools,id).id)?'Проверьте инструменты':'',!profile.id||profile.status!=='Подключён'?'Подключите профиль ОАТС':!numbersFor(profile).includes(c.number||profile.name)||!(c.number||profile.name)?'Исходящий номер недоступен. Выберите другой номер':!c.zone||!c.start||c.end<=c.start?'Проверьте часовой пояс и рабочее окно':![c.attempts,c.parallel,c.interval].every(x=>Number.isInteger(x)&&x>0)||c.parallel>+profile.lines?'Укажите положительные лимиты, параллельных звонков не больше '+profile.lines:'']
+ const errors=[!c.name.trim()||!c.goal.trim()||!agent.id||agent.archived?'Укажите название, цель и доступного агента':'',!audience.length?'Выберите доступные контакты':'',inspect(c.scenario,c)[0]?.message||c.knowledge.some(id=>!get(d.voice.knowledge,id).id)&&'Выберите доступный справочник',schemaErrors(c)[0],c.funnel.some(f=>!f.name.trim())||c.rules.some(r=>!r.actions.length||r.conditions.some(x=>!x.field||!x.op||!['заполнено','пусто'].includes(x.op)&&!x.value)||r.actions.some(a=>!a.kind||a.kind==='Этап'&&!c.funnel.some(f=>f.id===a.value)||a.kind==='API'&&!c.tools.includes(a.value)))?'Проверьте этапы, условия и действия':'',c.tools.some(id=>!get(d.voice.tools,id).id)?'Проверьте инструменты':'',deliveryError(c,profile,remote)]
  const members=d.contacts.filter(t=>active(t)&&(!list||d.voice.lists.find(l=>l.id===list)?.contacts.includes(t.id))&&(!only||available(d,t,c.id))).map(t=>({id:t.id,name:t.name,company:get(d.companies,t.company).name||'',phone:t.phone,segment:t.segment||'',access:available(d,t,c.id)?'Доступен':'Исключён'}))
- function numbersFor(profile:Row){return [profile.name,...(profile.numbers||'').split(',').map(s=>s.trim())].filter(Boolean)}
- const numbers=numbersFor(profile)
  function launch(){if(errors.some(Boolean))return;const ok=change(db=>{draft(db,c);publish(db,{...c,number:c.number||profile.name,contacts:audience.map(t=>t.id)})},'Конфигурация сохранена');if(ok)nav('/telephony?campaign='+c.id)}
  return <><div className="line"><b>{c.name||'Без названия'}</b><small role="status">{saved===false?'Есть несохранённые изменения · повторите сохранение':saved||d.voice.drafts[c.id]?'Черновик сохранён':published?'Без изменений':'Новый черновик'}</small><Secondary on={persist}>Сохранить черновик</Secondary></div>
  <div className="row"><small>Агент · {agent.name||'не выбран'}</small><small>Состояние · {campaign.status||'Черновик'}</small><small>Активная версия · {published?fmt(published.created):'нет'}</small><small>Шаг {i+1} из 7</small></div>
@@ -389,16 +390,15 @@ export function Wizard(){
  {i===3&&<Schema c={c} edit={edit}/>}
  {i===4&&<Rules c={c} edit={edit}/>}
  {i===5&&<><Multi items={d.voice.tools} ids={c.tools} on={tools=>patch({tools})}/><Resources api names={c.schema.fields.map(f=>f.name)} groups={c.schema.groups} campaignMode/><p>Для вызова добавьте блок API на шаге 3 или действие в правиле.</p></>}
- {i===6&&<><div className="v-fields"><Field label="Профиль ОАТС" options={d.telephony.map(a=>({id:a.id,name:a.provider||a.name}))} value={c.profile} on={profile=>patch({profile,number:get(d.telephony,profile).name})}/><Field label="Исходящий номер" options={[...new Set(numbers)]} value={c.number||profile.name} on={number=>patch({number})}/><Field label="Часовой пояс" options={Intl.supportedValuesOf('timeZone')} value={c.zone} on={zone=>patch({zone})}/>
- {(['start','end','parallel','attempts','interval','schedule'] as const).map((k,j)=><Field key={k} label={['С','До','Параллельные звонки','Попытки','Интервал, мин','Запланировать запуск'][j]} type={j<2?'time':j===5?'datetime-local':'number'} value={c[k]} on={v=>patch({[k]:j>=2&&j<=4?+v:v})}/>)}</div>
+ {i===6&&<><DeliverySettings c={c} profiles={d.telephony} profile={profile} remote={remote} patch={patch}/>
  <article><h2>Готовность к запуску</h2>
- <p>Новая версия из черновика · {c.name}</p><p>{agent.name||'Выберите агента'} · {c.number||profile.name||'Номер не выбран'} · {c.zone}</p>
+ <p>Симуляция · новая версия из черновика · {c.name}</p><p>{agent.name||'Выберите агента'} · {c.number||(!c.useVoximplant&&profile.name)||'Номер не выбран'} · {c.zone}</p>
  <p>{c.schedule?c.schedule.replace('T',' '):'После запуска'} · с {c.start} до {c.end}</p>
  <div className="v-fields">{steps.map((step,j)=><button type="button" className="info text-left" key={step} onClick={()=>go(j)}><b>{step}</b><small>{errors[j]?'Нужно исправить':j===5&&!c.tools.length?'Без инструментов':'Готово'}</small></button>)}</div>
  <p>Выбрано · {c.contacts.length}　Исключено · {c.contacts.length-audience.length}　Доступно · {audience.length}</p>
  <b>Новых звонков в очереди · {audience.filter(t=>!d.voice.queue.some(q=>q.campaign===c.id&&q.contact===t.id)&&!d.calls.some(a=>a.campaign===c.id&&a.contact===t.id)).length}</b>
  <small>Повторно не добавляем тех, кто уже в очереди или кому звонили в этой кампании. При запуске сохранится новая версия настроек.</small></article>
- <details open><DisclosureSummary>Предпросмотр конфигурации</DisclosureSummary><Preview c={c}/></details><p>Тест воспроизводит сценарий без звонка клиенту и без добавления в очередь.</p><Secondary on={()=>show(!test)}>{test?"Закрыть тест":"Текстовая симуляция"}</Secondary>{test&&<Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})} initialTest/>}</>}
+ <details open><DisclosureSummary>Предпросмотр конфигурации</DisclosureSummary><Preview c={c}/></details><p>Текстовый тест воспроизводит сценарий без звонка клиенту и без добавления в очередь.</p><Secondary on={()=>show(!test)}>{test?"Закрыть тест":"Текстовая симуляция"}</Secondary>{test&&<Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})} initialTest/>}</>}
  {errors.map((e,j)=>e&&(i===6||i===j)?<button key={j} className="err text-left" onClick={()=>go(j)}>{steps[j]} · {e}</button>:null)}
  <div className="line"><Secondary disabled={!i} on={()=>go(i-1)}>Назад</Secondary>{i<6?<B onClick={()=>go(i+1)}>Продолжить<ChevronRight/></B>:<B disabled={test||errors.some(Boolean)} onClick={launch}>{c.schedule>zoned(c.zone||'UTC')?'Запланировать':'Запустить кампанию'}</B>}</div>
  </div></div></>
