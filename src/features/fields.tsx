@@ -221,7 +221,7 @@ const statusVariant: Record<
   refused_do_not_call: "destructive",
   refused_non_target: "warning",
   Завершена: "secondary",
-  Черновик: "outline",
+  Черновик: "warning",
   Отключён: "outline",
   complete: "secondary",
 };
@@ -235,5 +235,5 @@ export function StatusBadge({
 }) {
   const text = label || value || "—";
   const variant = (value && statusVariant[value]) || "outline";
-  return <Badge variant={variant}>{text}</Badge>;
+  return <Badge data-status={value} variant={variant}>{text}</Badge>;
 }

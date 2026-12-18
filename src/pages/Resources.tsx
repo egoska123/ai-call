@@ -4,7 +4,7 @@ import {B,Link,Switch,useState,Input,Panel,PageActions,Empty,Info,Ref} from '@/c
 import {Grid} from '@/components/shared/Grid'
 import {useParams,useNavigate,useSearchParams} from 'react-router-dom'
 import {change,useDB,save} from '@/stores/useDB'
-import {Field,Fields,Avatar,Secondary,portraits} from '@/features/fields'
+import {Field,Fields,Avatar,Secondary,StatusBadge,portraits} from '@/features/fields'
 import {date,fmt,get,uid,active,type Row} from '@/entities/model'
 import {ApiTest} from '@/features/ApiTest'
 import {config} from '@/services/engine'
@@ -22,7 +22,7 @@ export function Agents(){
  const rows=d.agents.filter(a=>active(a)&&a.name.toLowerCase().includes(q.toLowerCase()))
  if(!id)return <><PageActions><Input placeholder="Поиск по имени" className="max-w-64" value={q} onChange={e=>input(e.target.value)}/><B asChild><Link to="new">Создать агента</Link></B></PageActions>
  <div className="cards agents">{rows.map(a=><article key={a.id}>
- <div className="line"><Avatar agent={a}/><small>{a.status}</small></div>
+ <div className="line"><Avatar agent={a}/><StatusBadge value={a.status}/></div>
  <b>{a.role||a.goal||'Роль не задана'}</b>
  {a.description&&<p>{a.description}</p>}
  <div className="agent-stats">{[['Голос',a.voice],['Кампании',campaigns(a).length],['Звонки',calls(a).length]].map(([key,value])=><div key={key}><small>{key}</small><b>{value||0}</b></div>)}</div>

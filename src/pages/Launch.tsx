@@ -1,72 +1,360 @@
-import {B,Switch,Select,Link,Panel,Empty,Info,Badge,Input,useState,Ref} from '@/components/shared/common'
-import {Grid} from '@/components/shared/Grid'
-import {useNavigate,useParams,useSearchParams} from 'react-router-dom'
-import {useDB,change,current,save} from '@/stores/useDB'
-import {active,uid,date,get,fmt,type Row,type DB} from '@/entities/model'
-import type {CampaignConfig} from '@/entities/voice'
-import {blank,template} from '@/mocks/templates'
-import {config,version,eligible,zoned,publish,available} from '@/services/engine'
-import {inspect} from '@/services/rules'
-import {Field,Avatar,Multi,Secondary,Check} from '@/features/fields'
-import {ImportContacts} from '@/features/Audience'
-import {Rules,Schema,schemaErrors} from '@/features/Schema'
-import {Flow} from '@/features/Flow'
-import {Resources} from './Resources'
-import {Plus,Ellipsis,ChevronRight} from 'lucide-react'
-import {toast} from 'sonner'
-const states=['Черновик','Запланирована','Активна','На паузе','Ожидает перезвонов','Завершена','Остановлена']
-function draft(db:DB,c:CampaignConfig){
- db.voice.drafts[c.id]=structuredClone(c)
- let row=get(db.campaigns,c.id)
- if(!row.id){row={id:c.id,status:'Черновик',created:date()};db.campaigns=[row,...db.campaigns]}
- if(!row.activeVersion)Object.assign(row,{name:c.name||'Без названия',goal:c.goal,agent:c.agent,updated:date()})
+import {
+  B,
+  Switch,
+  Select,
+  Link,
+  Panel,
+  Empty,
+  Info,
+  Input,
+  useState,
+  Ref,
+} from "@/components/shared/common";
+import { Grid } from "@/components/shared/Grid";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useDB, change, current, save } from "@/stores/useDB";
+import { active, uid, date, get, fmt, type Row, type DB } from "@/entities/model";
+import type { CampaignConfig } from "@/entities/voice";
+import { blank, template } from "@/mocks/templates";
+import { config, version, eligible, zoned, publish, available } from "@/services/engine";
+import { inspect } from "@/services/rules";
+import { Field, Avatar, StatusBadge, Multi, Secondary, Check } from "@/features/fields";
+import { ImportContacts } from "@/features/Audience";
+import { Rules, Schema, schemaErrors } from "@/features/Schema";
+import { Flow } from "@/features/Flow";
+import { Resources } from "./Resources";
+import {
+  Plus,
+  Ellipsis,
+  ChevronRight,
+  CalendarClock,
+  Pause,
+  Play,
+  Square,
+  NotebookPen,
+  AudioLines,
+} from "lucide-react";
+import { StatusTile } from "@/components/shared/Metrics";
+import { Progress } from "@/components/ui/progress";
+import { CampaignOverview } from "@/features/CampaignOverview";
+import { toast } from "sonner";
+const states = [
+  "Черновик",
+  "Запланирована",
+  "Активна",
+  "На паузе",
+  "Ожидает перезвонов",
+  "Завершена",
+  "Остановлена",
+];
+function draft(db: DB, c: CampaignConfig) {
+  db.voice.drafts[c.id] = structuredClone(c);
+  let row = get(db.campaigns, c.id);
+  if (!row.id) {
+    row = { id: c.id, status: "Черновик", created: date() };
+    db.campaigns = [row, ...db.campaigns];
+  }
+  if (!row.activeVersion)
+    Object.assign(row, {
+      name: c.name || "Без названия",
+      goal: c.goal,
+      agent: c.agent,
+      updated: date(),
+    });
 }
-function Actions({r}:{r:Row}){
- const [open,show]=useState(false),nav=useNavigate(),d=useDB(s=>s.d),running=['Активна','Ожидает перезвонов'].includes(r.status)
- const edit='/campaigns/new?edit='+r.id
- const stopped=r.status==='Остановлена',paused=r.status==='На паузе'
- function stop(){
- if(confirm('Остановить кампанию? Текущие разговоры завершатся. Для повторного запуска потребуется проверить настройки.'))save('campaigns',{id:r.id,status:'Остановлена'})
- }
- return <div className="row">
- {running&&<Secondary size="sm" on={()=>save('campaigns',{id:r.id,status:'На паузе'})}>Пауза</Secondary>}
- {paused&&<Secondary size="sm" on={()=>save('campaigns',{id:r.id,status:'Активна'})}>Возобновить</Secondary>}
- {(running||paused||r.status==='Запланирована')&&<Secondary size="sm" on={stop}>Остановить</Secondary>}
- {(stopped||r.status==='Черновик')&&<Secondary size="sm" on={()=>nav(edit+'&step=6')}>К запуску</Secondary>}
- <B title="Действия" variant="ghost" size="icon" onClick={()=>show(true)}><Ellipsis/></B>
- {open&&<Panel title={r.name} close={()=>show(false)}><B onClick={()=>nav(edit)}>Редактировать</B><Secondary on={()=>{const copy={...structuredClone(d.voice.drafts[r.id]||config(d,r)),id:uid(),name:r.name+' · копия',schedule:'',stop:''};change(d=>draft(d,copy));show(false);nav('/campaigns/new?edit='+copy.id)}}>Дублировать</Secondary></Panel>}</div>
+function Actions({ r, compact = false }: { r: Row; compact?: boolean }) {
+  const [open, show] = useState(false),
+    nav = useNavigate(),
+    d = useDB((s) => s.d),
+    running = ["Активна", "Ожидает перезвонов"].includes(r.status);
+  const edit = "/campaigns/new?edit=" + r.id;
+  const stopped = r.status === "Остановлена",
+    paused = r.status === "На паузе";
+  function stop() {
+    if (
+      confirm(
+        "Остановить кампанию? Текущие разговоры завершатся. Для повторного запуска потребуется проверить настройки.",
+      )
+    )
+      save("campaigns", { id: r.id, status: "Остановлена" });
+  }
+  return (
+    <div className={compact ? "row campaign-actions" : "row"}>
+      {(running || paused) && (
+        <B
+          variant="outline"
+          size="sm"
+          title={paused ? "Возобновить" : "Пауза"}
+          onClick={() => save("campaigns", { id: r.id, status: paused ? "Активна" : "На паузе" })}
+        >
+          {compact && (paused ? <Play /> : <Pause />)}
+          <span>{paused ? "Возобновить" : "Пауза"}</span>
+        </B>
+      )}
+      {(running || paused || r.status === "Запланирована") && (
+        <B
+          variant={compact ? "ghost" : "outline"}
+          size={compact ? "icon-sm" : "sm"}
+          title="Остановить"
+          aria-label="Остановить"
+          onClick={stop}
+        >
+          {compact ? <Square /> : "Остановить"}
+        </B>
+      )}
+      {(stopped || r.status === "Черновик") && (
+        <B variant="outline" title="К запуску" size="sm" onClick={() => nav(edit + "&step=6")}>
+          {compact && <Play />}
+          <span>К запуску</span>
+        </B>
+      )}
+      <B
+        title="Действия"
+        aria-label="Действия"
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => show(true)}
+      >
+        <Ellipsis />
+      </B>
+      {open && (
+        <Panel title={r.name} close={() => show(false)}>
+          <B onClick={() => nav(edit)}>Редактировать</B>
+          <Secondary
+            on={() => {
+              const copy = {
+                ...structuredClone(d.voice.drafts[r.id] || config(d, r)),
+                id: uid(),
+                name: r.name + " · копия",
+                schedule: "",
+                stop: "",
+              };
+              change((d) => draft(d, copy));
+              show(false);
+              nav("/campaigns/new?edit=" + copy.id);
+            }}
+          >
+            Дублировать
+          </Secondary>
+        </Panel>
+      )}
+    </div>
+  );
 }
-export function Campaigns(){
- const d=useDB(s=>s.d),[status,set]=useState(''),[agent,filter]=useState('')
- const [params]=useSearchParams(),catalog=params.get('catalog')
- if(catalog==='knowledge'||catalog==='tools')return <Resources key={catalog} api={catalog==='tools'}/>
- const rows=d.campaigns.filter(r=>active(r)&&(!agent||agent===r.agent)&&(!status||status===r.status)).map(r=>{
- const calls=d.calls.filter(x=>x.campaign===r.id),total=config(d,r)?.contacts.length||0
- return {...r,total:String(total),done:String(new Set(calls.filter(x=>!x.live).map(x=>x.contact)).size),liveCount:String(calls.filter(x=>x.live).length),callbacks:String(d.voice.queue.filter(q=>q.campaign===r.id&&q.type==='Перезвон').length)}
- })
- return <Grid rows={rows} filterCount={[status,agent].filter(Boolean).length} resetFilters={()=>{set('');filter('')}} emptyHint="Создайте первую кампанию, чтобы настроить обзвон." tools={<><Select label="Статус" v={status} opts={states} on={set}/><Select label="Агент" v={agent} opts={d.agents} on={filter}/></>} actions={<B asChild><Link to="/campaigns/new"><Plus/>Создать кампанию</Link></B>} cols={{Кампания:[r=><Link className="ref" to={r.id}>{r.name}</Link>,r=>r.name],Агент:[r=><Avatar agent={get(d.agents,r.agent)}/>,r=>get(d.agents,r.agent).name],Статус:[r=><span className="voice-status" data-state={r.status}>{r.status}</span>,r=>r.status],Контакты:'total',Прогресс:[r=><div className="stack gap-1"><small>{r.done} из {r.total}</small><progress max={+r.total||1} value={+r.done}/></div>,r=>+r.done],Активны:'liveCount',Перезвоны:'callbacks',Создана:[r=>fmt(r.created).slice(0,10),r=>r.created],Действия:[r=><Actions r={r}/>]}}/>
+const quickStatuses = [
+  { status: "Запланирована", label: "Запланированы", tone: "blue", icon: CalendarClock },
+  { status: "На паузе", label: "На паузе", tone: "peach", icon: Pause },
+  { status: "Черновик", label: "Черновики", tone: "yellow", icon: NotebookPen },
+  { status: "Активна", label: "Активные", tone: "mint", icon: AudioLines },
+] as const;
+export function Campaigns() {
+  const d = useDB((s) => s.d),
+    [status, set] = useState(""),
+    [agent, filter] = useState("");
+  const [params] = useSearchParams(),
+    catalog = params.get("catalog");
+  if (catalog === "knowledge" || catalog === "tools")
+    return <Resources key={catalog} api={catalog === "tools"} />;
+  const campaigns = d.campaigns.filter((r) => active(r) && (!agent || agent === r.agent));
+  const rows = campaigns
+    .filter((r) => !status || status === r.status)
+    .map((r) => {
+      const calls = d.calls.filter((x) => x.campaign === r.id),
+        total = config(d, r)?.contacts.length || 0;
+      return {
+        ...r,
+        total: String(total),
+        done: String(new Set(calls.filter((x) => !x.live).map((x) => x.contact)).size),
+        liveCount: String(calls.filter((x) => x.live).length),
+        callbacks: String(
+          d.voice.queue.filter((q) => q.campaign === r.id && q.type === "Перезвон").length,
+        ),
+      };
+    });
+  return (
+    <div className="campaign-list">
+      <div className="metric-grid" role="group" aria-label="Быстрые фильтры кампаний">
+        {quickStatuses.map(({ status: key, ...props }) => (
+          <StatusTile
+            key={key}
+            {...props}
+            total={campaigns.length}
+            value={campaigns.filter((r) => r.status === key).length}
+            pressed={status === key}
+            onClick={() => set(status === key ? "" : key)}
+          />
+        ))}
+      </div>
+      <Grid
+        rows={rows}
+        filterCount={[status, agent].filter(Boolean).length}
+        resetFilters={() => {
+          set("");
+          filter("");
+        }}
+        emptyHint="Создайте первую кампанию, чтобы настроить обзвон."
+        tools={
+          <>
+            <Select label="Статус" v={status} opts={states} on={set} />
+            <Select label="Агент" v={agent} opts={d.agents} on={filter} />
+          </>
+        }
+        actions={
+          <B asChild>
+            <Link to="/campaigns/new">
+              <Plus />
+              Создать кампанию
+            </Link>
+          </B>
+        }
+        cols={{
+          Кампания: [
+            (r) => (
+              <Link className="ref" to={r.id}>
+                {r.name}
+              </Link>
+            ),
+            (r) => r.name,
+          ],
+          Агент: [(r) => <Avatar agent={get(d.agents, r.agent)} />, (r) => get(d.agents, r.agent).name],
+          Статус: [(r) => <StatusBadge value={r.status} />, (r) => r.status],
+          Контакты: "total",
+          Прогресс: [
+            (r) => (
+              <div className="campaign-progress">
+                <small>
+                  {r.done} из {r.total}
+                </small>
+                <Progress aria-label="Обзвонено контактов" max={+r.total || 1} value={+r.done} />
+              </div>
+            ),
+            (r) => +r.done,
+          ],
+          Активны: "liveCount",
+          Перезвоны: "callbacks",
+          Создана: [(r) => fmt(r.created).slice(0, 10), (r) => r.created],
+          Действия: [(r) => <Actions r={r} compact />],
+        }}
+      />
+    </div>
+  );
 }
-function Preview({c}:{c:CampaignConfig}){
- const d=useDB(s=>s.d)
- return <Info data={{Цель:c.goal,Агент:get(d.agents,c.agent).name,Контакты:c.contacts.length,Сценарий:c.scenario.name,Этапы:c.scenario.nodes.map(n=>n.name).join(' → '),Поля:c.schema.fields.map(f=>f.name).join(', '),Таблицы:c.schema.groups.map(g=>g.name).join(', '),Воронка:c.funnel.map(f=>f.name).join(' · '),Правила:c.rules.length,Справочники:c.knowledge.map(id=>get(d.voice.knowledge,id).name).join(', '),Инструменты:c.tools.map(id=>get(d.voice.tools,id).name).join(', '),Номер:c.number||get(d.telephony,c.profile).name,Расписание:c.start+' – '+c.end+' · '+c.zone}}/>
+function Preview({ c }: { c: CampaignConfig }) {
+  const d = useDB((s) => s.d);
+  return (
+    <Info
+      data={{
+        Цель: c.goal,
+        Агент: get(d.agents, c.agent).name,
+        Контакты: c.contacts.length,
+        Сценарий: c.scenario.name,
+        Этапы: c.scenario.nodes.map((n) => n.name).join(" → "),
+        Поля: c.schema.fields.map((f) => f.name).join(", "),
+        Таблицы: c.schema.groups.map((g) => g.name).join(", "),
+        Воронка: c.funnel.map((f) => f.name).join(" · "),
+        Правила: c.rules.length,
+        Справочники: c.knowledge.map((id) => get(d.voice.knowledge, id).name).join(", "),
+        Инструменты: c.tools.map((id) => get(d.voice.tools, id).name).join(", "),
+        Номер: c.number || get(d.telephony, c.profile).name,
+        Расписание: c.start + " – " + c.end + " · " + c.zone,
+      }}
+    />
+  );
 }
-export function Campaign(){
- const {id=''}=useParams(),d=useDB(s=>s.d),r=get(d.campaigns,id),c=config(d,r)
- const [channel,switchChannel]=useState(0),[params]=useSearchParams(),[run,restart]=useState(0)
- if(!c)return <Empty/>
- const draft=d.voice.drafts[id],sample=draft||c
- const edit='/campaigns/new?edit='+id
- if(params.has('test'))return <><div className="line"><h2>Тестирование · {draft?'черновик':'активная версия'}</h2><Link className="ref" to={'/campaigns/'+id}>Вернуться к обзору</Link></div>
- <Switch items={['Текстовая симуляция','Голосовой тест']} value={channel} on={switchChannel}/>
- {channel===1?<article><h2>Голосовой тест недоступен</h2><p>Для двустороннего разговора нужен тестовый канал WebRTC или SIP. Подключение голосового сервера пока отсутствует.</p><Secondary on={()=>switchChannel(0)}>Проверить текстом</Secondary></article>:<>
- <article><b>{get(d.agents,sample.agent).name||'Агент не назначен'}</b><p>Текстовая симуляция. Телефония отключена, очередь и результаты кампании не изменятся.</p>
- <div className="row"><Secondary on={()=>restart(run+1)}>Начать заново</Secondary><Link className="ref" to={edit+'&step=2'}>Изменить сценарий</Link></div></article>
- <Flow key={run} scenario={sample.scenario} config={sample} initialTest/></>}</>
- return <><div className="line"><div className="row"><Badge s={r.status}/>{r.activeVersion?'Версия от '+fmt(version(d,r.activeVersion)!.created):''}{d.voice.drafts[id]&&' · Есть черновик'}</div><Actions r={r}/></div>
- <div className="row">{['telephony','results','calls'].map((k,i)=><B key={k} asChild variant="outline"><Link to={'/'+k+'?campaign='+id}>{['Очередь','Результаты','Журнал звонков'][i]}</Link></B>)}<B asChild><Link to={'/campaigns/new?edit='+id}>Редактировать</Link></B></div>
- <article><div className="line"><h2>Обзор кампании</h2><div className="row"><B asChild variant="outline"><Link to="?test">Тестирование</Link></B><B asChild><Link to={edit+'&step=6'}>Проверка и запуск</Link></B></div></div>
- {draft&&r.activeVersion&&<p>Показана активная версия. Для теста и запуска будет использован черновик.</p>}
- <Preview c={c}/></article></>
+export function Campaign() {
+  const { id = "" } = useParams(),
+    d = useDB((s) => s.d),
+    r = get(d.campaigns, id),
+    c = config(d, r);
+  const [channel, switchChannel] = useState(0),
+    [params] = useSearchParams(),
+    [run, restart] = useState(0);
+  if (!c) return <Empty />;
+  const draft = d.voice.drafts[id],
+    sample = draft || c;
+  const edit = "/campaigns/new?edit=" + id;
+  if (params.has("test"))
+    return (
+      <>
+        <div className="line">
+          <h2>Тестирование · {draft ? "черновик" : "активная версия"}</h2>
+          <Link className="ref" to={"/campaigns/" + id}>
+            Вернуться к обзору
+          </Link>
+        </div>
+        <Switch items={["Текстовая симуляция", "Голосовой тест"]} value={channel} on={switchChannel} />
+        {channel === 1 ? (
+          <article>
+            <h2>Голосовой тест недоступен</h2>
+            <p>
+              Для двустороннего разговора нужен тестовый канал WebRTC или SIP. Подключение голосового
+              сервера пока отсутствует.
+            </p>
+            <Secondary on={() => switchChannel(0)}>Проверить текстом</Secondary>
+          </article>
+        ) : (
+          <>
+            <article>
+              <b>{get(d.agents, sample.agent).name || "Агент не назначен"}</b>
+              <p>
+                Текстовая симуляция. Телефония отключена, очередь и результаты кампании не изменятся.
+              </p>
+              <div className="row">
+                <Secondary on={() => restart(run + 1)}>Начать заново</Secondary>
+                <Link className="ref" to={edit + "&step=2"}>
+                  Изменить сценарий
+                </Link>
+              </div>
+            </article>
+            <Flow key={run} scenario={sample.scenario} config={sample} initialTest />
+          </>
+        )}
+      </>
+    );
+  return (
+    <>
+      <div className="line">
+        <div className="row">
+          <StatusBadge value={r.status} />
+          {r.activeVersion ? "Версия от " + fmt(version(d, r.activeVersion)!.created) : ""}
+          {d.voice.drafts[id] && " · Есть черновик"}
+        </div>
+        <Actions r={r} />
+      </div>
+      <CampaignOverview campaign={id} contacts={c.contacts}>
+        <article className="config-brief">
+          <div className="line">
+            <h2>Обзор кампании</h2>
+            <B asChild variant="outline">
+              <Link to={edit}>Редактировать</Link>
+            </B>
+          </div>
+          <div className="line">
+            <Avatar agent={get(d.agents, c.agent)} />
+            <p>{c.goal}</p>
+          </div>
+          <Info
+            data={{ Расписание: c.start + " – " + c.end + " · " + c.zone, Сценарий: c.scenario.name }}
+          />
+          <details>
+            <summary>Все настройки кампании</summary>
+            <Preview c={c} />
+          </details>
+          <div className="row">
+            <B asChild variant="outline">
+              <Link to="?test">Тестирование</Link>
+            </B>
+            <B asChild>
+              <Link to={edit + "&step=6"}>Проверка и запуск</Link>
+            </B>
+          </div>
+          {draft && r.activeVersion && (
+            <p>Показана активная версия. Для теста и запуска будет использован черновик.</p>
+          )}
+        </article>
+      </CampaignOverview>
+    </>
+  );
 }
 const steps=['Основное','Аудитория','Сценарий и база знаний','Собираемые данные','Воронка и правила','Внешние инструменты','Телефония и запуск']
 export function Wizard(){

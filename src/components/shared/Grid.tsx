@@ -22,7 +22,7 @@ import {
   Download,
   ChevronRight,
   ChevronLeft,
-  Search,
+  Search, SlidersHorizontal, X,
 } from "@/components/ui/icons";
 import { B, Empty, Input, Panel } from "./common";
 import { type Row } from "@/entities/model";
@@ -133,15 +133,17 @@ export function Grid({
           </div>
           {tools && (
             <details className="filters">
-              <summary>Фильтры{filterCount ? " · " + filterCount : ""}</summary>
+              <summary><SlidersHorizontal size={15}/>Фильтры{filterCount ? " · " + filterCount : ""}</summary>
               <div className="row">{tools}</div>
             </details>
           )}
+          {!!filterCount&&resetFilters&&<B variant="ghost" size="sm" onClick={()=>{resetFilters();table.firstPage()}}><X/>Сбросить фильтры</B>}
+          <span className="table-count">Всего {table.getFilteredRowModel().rows.length}</span>
           <B variant="outline" aria-label="Колонки" title="Колонки" onClick={() => show(true)}>
             <Columns3 />
           </B>
           <B variant="outline" aria-label="Экспорт CSV" title="Экспорт CSV" onClick={download}>
-            <Download /> CSV
+            <Download /><span>Экспорт CSV</span>
           </B>
           {actions && <div className="row grid-actions">{actions}</div>}
           {sel.length > 0 && bulk?.(sel)}
@@ -286,7 +288,7 @@ export function Grid({
           </TableBody>
         </Table>
       </div>
-      {!table.getRowModel().rows.length && (table.getState().globalFilter?<article><p>По запросу ничего не найдено</p><B variant="outline" onClick={()=>table.setGlobalFilter("")}>Очистить поиск</B></article>:filterCount&&resetFilters?<article role="status"><p>По выбранным фильтрам нет записей</p><B variant="outline" onClick={resetFilters}>Сбросить фильтры</B></article>:emptyHint?<article role="status">{emptyHint}</article>:<Empty />)}
+      {!table.getRowModel().rows.length && (table.getState().globalFilter?<article><p>По запросу ничего не найдено</p><B variant="outline" onClick={()=>table.setGlobalFilter("")}>Очистить поиск</B></article>:filterCount&&resetFilters?<article role="status"><p>По выбранным фильтрам нет записей</p></article>:emptyHint?<article role="status">{emptyHint}</article>:<Empty />)}
       {(!compact || table.getPageCount() > 1) && (
         <div className="line">
           <p>Всего {table.getFilteredRowModel().rows.length}</p>
