@@ -1,5 +1,5 @@
 // Adapted from the shadcn dashboard-01 data table
-import { Fragment, type ReactNode, useId, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useId, useRef, useEffect, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   getCoreRowModel,
@@ -24,7 +24,7 @@ import {
   ChevronLeft,
   Search, SlidersHorizontal, X,
 } from "@/components/ui/icons";
-import { B, Empty, Input, Panel } from "./common";
+import { B, Empty, Input } from "./common";
 import { type Row } from "@/entities/model";
 import Papa from "papaparse";
 export type Cols = Record<
@@ -55,6 +55,7 @@ export function Grid({
 }) {
   const filterId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const columnsButton = useRef<HTMLButtonElement>(null);
   const [settings, show] = useState(false);
   const mobile = useIsMobile();
   const [full, setFull] = useState(false);
@@ -95,7 +96,7 @@ export function Grid({
   const pages = table.getPageCount(),
     page = table.getState().pagination.pageIndex;
   const folded =
-    mobile && !compact && !full && table.getVisibleLeafColumns().length > 2;
+    mobile && !settings && !compact && !full && table.getVisibleLeafColumns().length > 2;
   useEffect(() => {
     if (page > 0 && page >= pages) table.firstPage();
   }, [pages, page, table]);
@@ -120,7 +121,13 @@ export function Grid({
     URL.revokeObjectURL(a.href);
   }
   return (
-    <div className="stack min-w-0 data-grid">
+    <div className="stack min-w-0 data-grid" onKeyDown={e => {
+      if (settings && e.key === "Escape") {
+        e.stopPropagation();
+        show(false);
+        columnsButton.current?.focus();
+      }
+    }}>
       {!compact && (
         <div className="grid-tools">
           <div className="find">
@@ -144,7 +151,7 @@ export function Grid({
           )}
           <span className="table-count">Всего {table.getFilteredRowModel().rows.length}</span>
           <div className="grid-commands">
-            <B variant="outline" size="icon" aria-label="Колонки" title="Колонки" onClick={() => show(true)}>
+            <B variant="outline" size="icon" aria-label="Колонки" title="Колонки" ref={columnsButton} aria-pressed={settings} onClick={() => show(!settings)}>
               <Columns3 />
             </B>
             <B variant="outline" className="export-button" aria-label="Экспорт CSV" title="Экспорт CSV" onClick={download}>
@@ -171,32 +178,11 @@ export function Grid({
         </div>
       )}
       {!compact && sel.length > 0 && bulk?.(sel)}
-      {settings && (
-        <Panel aria-label="Колонки" title="Колонки" close={() => show(false)}>
-          {mobile && (
-            <label className="info">
-              <input
-                type="checkbox"
-                checked={full}
-                onChange={(e) => setFull(e.target.checked)}
-              />{" "}
-              Полная таблица
-            </label>
-          )}
-          {table.getAllColumns().map((c) => (
-            <label key={c.id}>
-              <input
-                type="checkbox"
-                checked={c.getIsVisible()}
-                disabled={
-                  c.getIsVisible() && table.getVisibleLeafColumns().length === 1
-                }
-                onChange={c.getToggleVisibilityHandler()}
-              />{" "}
-              {c.id}
-            </label>
-          ))}
-        </Panel>
+      {settings && mobile && (
+        <label className="column-choice">
+          <input type="checkbox" checked={full} onChange={e => setFull(e.target.checked)} />
+          Полная таблица
+        </label>
       )}
       {summary?.(visibleRows())}
       <div className="gridbox">
@@ -214,7 +200,16 @@ export function Grid({
                     />
                   </TableHead>
                 )}
-                {h.headers.slice(0, folded ? 2 : undefined).map((c) => (
+                {settings ? table.getAllLeafColumns().map(column => (
+                  <TableHead key={column.id}>
+                    <label className="column-choice">
+                      <input type="checkbox" checked={column.getIsVisible()}
+                        disabled={column.getIsVisible() && table.getVisibleLeafColumns().length === 1}
+                        onChange={column.getToggleVisibilityHandler()} />
+                      {column.id}
+                    </label>
+                  </TableHead>
+                )) : h.headers.slice(0, folded ? 2 : undefined).map((c) => (
                   <TableHead
                     key={c.id}
                     title={c.column.getCanSort() ? "Сортировать" : undefined}
@@ -260,11 +255,10 @@ export function Grid({
                       />
                     </TableCell>
                   )}
-                  {r
-                    .getVisibleCells()
+                  {(settings ? r.getAllCells() : r.getVisibleCells())
                     .slice(0, folded ? 2 : undefined)
                     .map((c) => (
-                      <TableCell key={c.id}>
+                      <TableCell key={c.id} data-muted={settings && !c.column.getIsVisible() || undefined}>
                         {renderCell(c.column.id,r.original)}
                       </TableCell>
                     ))}

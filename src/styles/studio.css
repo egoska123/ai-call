@@ -1231,6 +1231,7 @@ html { scrollbar-gutter: stable; }
 .filter-toggle {
   position: relative;
 }
+.grid-commands [aria-pressed=true],
 .grid-tools .filter-toggle[aria-expanded=true] {
   color: var(--link);
   border-color: color-mix(in srgb, var(--link) 45%, transparent);
@@ -1333,3 +1334,14 @@ html { scrollbar-gutter: stable; }
   .base-create input { padding-inline: 8px; }
   .base-tools, .base-create { gap: 6px; }
 }
+
+.data-grid .column-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.column-choice input { margin: 0; accent-color: var(--primary); }
+.gridbox td[data-muted=true], .column-choice:has(:not(:checked)) { opacity: .55; }
