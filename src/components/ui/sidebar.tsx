@@ -197,7 +197,7 @@ function Sidebar({
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Меню</SheetTitle>
-            <SheetDescription>Разделы Agro AI</SheetDescription>
+            <SheetDescription>Разделы Voice AI</SheetDescription>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
