@@ -13,19 +13,26 @@ export function ImportContacts({list,on}:{list?:string,on?:(ids:string[])=>void}
  const [issues,toggleIssues]=useState(false)
  const labels=['Телефон','Имя','Компания','Согласие','Сегмент']
  const seen=new Set<string>()
+ const companies=new Map<string,Set<string>>()
+ for(const cells of data.slice(1)){
+ const phone=normalize(cells[map[0]]||''),company=cells[map[2]]?.trim().toLowerCase()
+ if(phone&&company){const names=companies.get(phone)||new Set<string>();names.add(company);companies.set(phone,names)}
+ }
  const rows=data.slice(1).map((cells,i)=>{
  const [raw,name,company,consent,segment]=map.map(i=>cells[i]||'')
  const phone=normalize(raw),old=d.contacts.find(t=>normalize(t.phone)===phone)
  const repeat=seen.has(phone);seen.add(phone)
  const allowed=/^(да|yes|1|true)$/i.test(consent)
- const status=!phone?'Ошибка':repeat?'Повтор':old?!available(d,old)?'Исключён':'Повтор':!allowed||blocked(d,{id:'',phone})?'Исключён':'Новый'
+ const names=companies.get(phone),existing=old&&get(d.companies,old.company).name?.trim().toLowerCase()
+ const conflict=names&&(names.size>1||!!old&&(!existing||!names.has(existing)))
+ const status=!phone?'Ошибка':conflict?'Конфликт компаний':repeat?'Повтор':old?!available(d,old)?'Исключён':'Повтор':!allowed||blocked(d,{id:'',phone})?'Исключён':'Новый'
  const extra=Object.fromEntries(data[0].flatMap((key,j)=>map.includes(j)?[]:[[key,cells[j]||'']]))
  return {id:String(i),name:name||phone,company,phone:phone||raw,consent:allowed?'Да':'Нет',segment,status,old,repeat,extra}
  })
  function accept(){
  let db=current();const ids:string[]=[]
  for(const r of rows){
- if(r.repeat||r.status==='Ошибка')continue
+ if(r.repeat||r.status==='Ошибка'||r.status==='Конфликт компаний')continue
  if(r.old){ids.push(r.old.id);continue}
  const id=uid(),company=r.company?uid():''
  if(company)db=update(db,'companies',{id:company,name:r.company,status:'Активно'})
@@ -42,14 +49,19 @@ export function ImportContacts({list,on}:{list?:string,on?:(ids:string[])=>void}
  try{const source=/xlsx$/i.test(f.name)?await (await import('read-excel-file')).default(f):Papa.parse<string[]>(await f.text(),{skipEmptyLines:'greedy'}).data
  const a=source.map(row=>row.map(x=>String(x??'').trim()))
  if(a.length<2)throw Error()
- match([/телефон|phone/i,/контакт|имя|^name/i,/предприят|назван|company|компан/i,/соглас|consent/i,/segment|сегмент/i].map(re=>a[0].findIndex(x=>re.test(x))));set(a)
+ toggleIssues(false);match([/телефон|phone/i,/контакт|имя|^name/i,/предприят|назван|company|компан/i,/соглас|consent/i,/segment|сегмент/i].map(re=>a[0].findIndex(x=>re.test(x))));set(a)
  }catch{toast.error('Проверьте файл и заголовки')}}}/></label>
  {!!data.length&&<Panel side title="Сопоставление колонок" close={()=>set([])}><div className="v-fields">{labels.map((l,i)=><Field key={l} label={l} value={map[i]} options={data[0].map((name,j)=>({id:String(j),name}))} on={s=>match(map.map((v,j)=>j===i?s===''?-1:+s:v))}/>)}</div>
- <p>{['Новый','Повтор','Ошибка','Исключён'].map(s=>s+' · '+rows.filter(r=>r.status===s).length).join(' / ')}</p>
+ <p>{['Новый','Повтор','Ошибка','Исключён','Конфликт компаний'].map(s=>s+' · '+rows.filter(r=>r.status===s).length).join(' / ')}</p>
  <p>Дубликаты определяются по номеру. Проверьте компанию перед импортом. Исключённым контактам звонки недоступны.</p>
+ {rows.some(r=>r.status==='Конфликт компаний')&&<p className="err">Один номер связан с разными компаниями. Эти строки пропущены. Уточните данные и загрузите их снова.</p>}
+ <Secondary disabled={!rows.some(r=>r.status!=='Новый')} on={()=>{
+ const csv=Papa.unparse([[...data[0],'Проверка'],...rows.filter(r=>r.status!=='Новый').map(r=>[...data[Number(r.id)+1],r.status])],{delimiter:';',escapeFormulae:true})
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));a.download='import-review.csv';a.click();URL.revokeObjectURL(a.href)
+ }}>Скачать проблемные строки</Secondary>
  <Check label="Только строки для проверки" checked={issues} on={toggleIssues}/>
  <Grid rows={rows.filter(r=>!issues||r.status!=='Новый').map(r=>({name:r.name,id:r.id,company:r.company,phone:r.phone,status:r.status,detail:!normalize(r.phone)?'Неверный номер':r.repeat?'Дубликат в файле':r.status==='Исключён'?'Нет разрешения на звонок':r.old?'Уже в базе':'—'}))} cols={{Имя:'name',Телефон:'phone',Компания:'company',Проверка:'status',Причина:'detail'}}/>
- <B disabled={!rows.some(r=>r.status!=='Ошибка')} onClick={accept}>Подтвердить импорт</B></Panel>}</>
+ <B disabled={!rows.some(r=>r.status!=='Ошибка'&&r.status!=='Конфликт компаний')} onClick={accept}>Подтвердить импорт</B></Panel>}</>
 }
 export function Contacts(){
  const d=useDB(s=>s.d),{listId}=useParams(),[params,set]=useSearchParams(),nav=useNavigate(),[segment,filter]=useState(''),[edit,put]=useState<Row>(),[name,input]=useState('')

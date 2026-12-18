@@ -87,6 +87,15 @@ export function decide(c:CampaignConfig,x:ScenarioExecution,technical:Technical,
  if(decision!=='active')next='complete'
  return {stage,next,decision,tool}
 }
+export function bindInputs(tool:Row,c:CampaignConfig,x:ScenarioExecution){
+ if(!tool.bindings)return tool
+ const bindings=JSON.parse(tool.bindings) as Record<string,string>
+ const values=Object.fromEntries(Object.entries(bindings).map(([key,name])=>{
+ const field=c.schema.fields.find(f=>f.name===name)
+ return [key,field?x.values[field.id]??null:null]
+ }))
+ return {...tool,parameters:JSON.stringify(values)}
+}
 export function mockApi(t:Row,key:string,duplicate=false):ToolCall{
  const write=t.mode==='Запись',ms=Number(t.ms)||210
  const status=ms>Math.min(+t.timeout||3000,3000)?408:write&&duplicate?409:!t.url?400:Number(t.code)||200
@@ -100,7 +109,7 @@ export function step(c:CampaignConfig,x:ScenarioExecution,n:ScenarioNode,answer:
  let match=x.intent.toLowerCase()
  if(n.type==='API'){
  const tool=tools.find(t=>t.id===n.resource)
- if(tool){const k=key+'-'+n.id,call=mockApi(tool,k,x.tools.some(t=>t.key===k));call.time=time
+ if(tool){const k=key+'-'+n.id,call=mockApi(bindInputs(tool,c,x),k,x.tools.some(t=>t.key===k));call.time=time
  const index=x.tools.length
  x.tools.push(call)
  if(call.status<400&&tool.mapping){

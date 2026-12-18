@@ -18,7 +18,7 @@ function Layout({children}:{children:ReactNode}){
  return <><header className="top">{isMobile&&<SidebarTrigger/>}<div className="brand" data-mini={mini}><Link to="/campaigns"><span><AudioLines size={21}/></span>{!mini&&'Voice AI'}</Link>{!isMobile&&<SidebarTrigger aria-label={mini?'Развернуть меню':'Свернуть меню'}/>}</div><h1>{title||page[1]}</h1><small className="demo-tag">Симуляция</small></header>
  <Sidebar collapsible="icon"><SidebarContent><SidebarGroup><SidebarMenu>{menu.map(([key,label,Icon])=><SidebarMenuItem key={key}><SidebarMenuButton asChild tooltip={label} isActive={section===key}><Link aria-label={label} to={'/'+key+(key!=='campaigns'&&active?'?campaign='+active:'')}><Icon/><span>{label}</span></Link></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarGroup></SidebarContent></Sidebar>
  <SidebarInset className="min-w-0"><div className="workspace">{id&&<Link className="back-link" to={path==='contacts'?'/telephony?tab=2':'/'+path}><ChevronLeft size={16}/>Назад</Link>}
- {!id&&section==='campaigns'&&<Switch items={['Кампании','AI-агенты']} value={Number(path==='agents')} on={i=>nav(i?'/agents':'/campaigns')}/>}
+ {!id&&section==='campaigns'&&<Switch items={['Кампании','ИИ-менеджеры','База знаний','Внешние инструменты']} value={path==='agents'?1:p.get('catalog')==='knowledge'?2:p.get('catalog')==='tools'?3:0} on={i=>nav(['/campaigns','/agents','/campaigns?catalog=knowledge','/campaigns?catalog=tools'][i])}/>}
  {!id&&section!=='campaigns'&&path!=='contacts'&&<div className="scope"><Select label={section==='results'?'Выберите кампанию':'Все кампании'} opts={d.campaigns} v={active} on={v=>{sessionStorage.campaign=v;p.set('campaign',v);set(p)}}/></div>}
  {children}</div></SidebarInset></>
 }

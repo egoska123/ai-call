@@ -1,7 +1,7 @@
 import {date,uid,get,outcomes,type DB,type Row,transcript} from '@/entities/model'
 import type {CampaignConfig,QueueItem,ScenarioExecution,ResultRecord} from '@/entities/voice'
 import {snapshot} from '@/mocks/templates'
-import {step,decide,execution,invalid,mockApi} from './rules'
+import {step,decide,execution,invalid,mockApi,bindInputs} from './rules'
 const clocks=new Map<string,Intl.DateTimeFormat>()
 export function zoned(zone:string,minutes=0){
  if(!clocks.has(zone))clocks.set(zone,new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}))
@@ -65,7 +65,7 @@ export function finish(d:DB,r:Row){
  if(x.post==='done')return
  if(x.technical==='dialing'||x.technical==='ringing')x.technical='rejected'
  const result=decide(c,x,x.technical),errors:string[]=[]
- if(result.tool){const tool=s.tools.find(t=>t.id===result.tool);if(tool&&!x.tools.some(t=>t.key===r.id))x.tools.push(mockApi(tool,r.id))}
+ if(result.tool){const tool=s.tools.find(t=>t.id===result.tool);if(tool&&!x.tools.some(t=>t.key===r.id))x.tools.push(mockApi(bindInputs(tool,c,x),r.id))}
  for(const f of c.schema.fields)if(invalid(f,x.values[f.id]))errors.push(f.name)
  for(const i of x.items)for(const f of c.schema.groups.find(g=>g.id===i.group)?.fields||[])if(invalid(f,i.values[f.id]))errors.push(f.name)
  if(x.tools.some(t=>t.status>=400))errors.push('Ошибка API')

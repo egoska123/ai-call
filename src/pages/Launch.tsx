@@ -30,6 +30,8 @@ function Actions({r}:{r:Row}){
 }
 export function Campaigns(){
  const d=useDB(s=>s.d),[status,set]=useState(''),[agent,filter]=useState('')
+ const [params]=useSearchParams(),catalog=params.get('catalog')
+ if(catalog==='knowledge'||catalog==='tools')return <Resources key={catalog} api={catalog==='tools'}/>
  const rows=d.campaigns.filter(r=>active(r)&&(!agent||agent===r.agent)&&(!status||status===r.status)).map(r=>{
  const calls=d.calls.filter(x=>x.campaign===r.id),total=config(d,r)?.contacts.length||0
  return {...r,total:String(total),done:String(new Set(calls.filter(x=>!x.live).map(x=>x.contact)).size),liveCount:String(calls.filter(x=>x.live).length),callbacks:String(d.voice.queue.filter(q=>q.campaign===r.id&&q.type==='Перезвон').length)}
@@ -42,10 +44,19 @@ function Preview({c}:{c:CampaignConfig}){
 }
 export function Campaign(){
  const {id=''}=useParams(),d=useDB(s=>s.d),r=get(d.campaigns,id),c=config(d,r)
+ const [params]=useSearchParams(),[run,restart]=useState(0)
  if(!c)return <Empty/>
+ const draft=d.voice.drafts[id],sample=draft||c
+ const edit='/campaigns/new?edit='+id
+ if(params.has('test'))return <><div className="line"><h2>Тестирование · {draft?'черновик':'активная версия'}</h2><Link className="ref" to={'/campaigns/'+id}>Вернуться к обзору</Link></div>
+ <article><b>{get(d.agents,sample.agent).name||'Агент не назначен'}</b><p>Текстовая симуляция. Телефония отключена, очередь и результаты кампании не изменятся.</p>
+ <div className="row"><Secondary on={()=>restart(run+1)}>Начать заново</Secondary><Link className="ref" to={edit+'&step=2'}>Изменить сценарий</Link></div></article>
+ <Flow key={run} scenario={sample.scenario} config={sample} initialTest/></>
  return <><div className="line"><div className="row"><Badge s={r.status}/>{r.activeVersion?'Версия от '+fmt(version(d,r.activeVersion)!.created):''}{d.voice.drafts[id]&&' · Есть черновик'}</div><Actions r={r}/></div>
  <div className="row">{['telephony','results','calls'].map((k,i)=><B key={k} asChild variant="outline"><Link to={'/'+k+'?campaign='+id}>{['Очередь','Результаты','Журнал звонков'][i]}</Link></B>)}<B asChild><Link to={'/campaigns/new?edit='+id}>Редактировать</Link></B></div>
- <article><Preview c={c}/></article></>
+ <article><div className="line"><h2>Обзор кампании</h2><div className="row"><B asChild variant="outline"><Link to="?test">Тестирование</Link></B><B asChild><Link to={edit+'&step=6'}>Проверка и запуск</Link></B></div></div>
+ {draft&&r.activeVersion&&<p>Показана активная версия. Для теста и запуска будет использован черновик.</p>}
+ <Preview c={c}/></article></>
 }
 const steps=['Основное','Аудитория','Сценарий и база знаний','Собираемые данные','Воронка и правила','Внешние инструменты','Телефония и запуск']
 export function Wizard(){
@@ -79,7 +90,7 @@ export function Wizard(){
  {i===6&&<><div className="v-fields"><Field label="Профиль ОАТС" options={d.telephony.map(a=>({id:a.id,name:a.provider||a.name}))} value={c.profile} on={profile=>patch({profile,number:get(d.telephony,profile).name})}/><Field label="Исходящий номер" options={[...new Set(numbers)]} value={c.number||profile.name} on={number=>patch({number})}/><Field label="Часовой пояс" options={Intl.supportedValuesOf('timeZone')} value={c.zone} on={zone=>patch({zone})}/>
  {(['start','end','parallel','attempts','interval','schedule'] as const).map((k,j)=><Field key={k} label={['С','До','Параллельные звонки','Попытки','Интервал, мин','Запланировать запуск'][j]} type={j<2?'time':j===5?'datetime-local':'number'} value={c[k]} on={v=>patch({[k]:j>=2&&j<=4?+v:v})}/>)}</div>
  <article><h2>Готовность к запуску</h2>
- <p>{agent.name||'Выберите агента'} · {c.number||profile.name||'Номер не выбран'} · {c.zone}</p>
+ <p>Новая версия из черновика · {c.name}</p><p>{agent.name||'Выберите агента'} · {c.number||profile.name||'Номер не выбран'} · {c.zone}</p>
  <p>{c.schedule?c.schedule.replace('T',' '):'После запуска'} · с {c.start} до {c.end}</p>
  <div className="v-fields">{steps.map((step,j)=><button type="button" className="info text-left" key={step} onClick={()=>go(j)}><b>{step}</b><small>{errors[j]?'Нужно исправить':j===5&&!c.tools.length?'Без инструментов':'Готово'}</small></button>)}</div>
  <p>Выбрано · {c.contacts.length}　Исключено · {c.contacts.length-audience.length}　Доступно · {audience.length}</p>

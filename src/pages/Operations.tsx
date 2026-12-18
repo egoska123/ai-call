@@ -5,7 +5,7 @@ import {Field,Avatar,Secondary} from '@/features/fields'
 import {useDB,change} from '@/stores/useDB'
 import {uid,date,get,fmt,duration,transcript,outcomes,type Row,type DB} from '@/entities/model'
 import type {ResultRecord,SchemaField,Values,CampaignConfig} from '@/entities/voice'
-import {config,version} from '@/services/engine'
+import {blocked,config,version} from '@/services/engine'
 import {parseValue,invalid} from '@/services/rules'
 import {useParams,useSearchParams} from 'react-router-dom'
 import {useEffect} from 'react'
@@ -17,7 +17,10 @@ function schema(d:DB,r:ResultRecord){return version(d,get(d.calls,r.call).versio
 function evidence(d:DB,r:ResultRecord,key:string){
  const src=r.sources[key]
  if(!src)return
- if(src.source.startsWith('api-'))return {...src,text:'Ответ API · '+src.quote}
+ if(src.source.startsWith('api-')){
+ const tool=d.voice.attempts[r.call]?.tools[Number(src.source.slice(4))]
+ return tool?{...src,text:'Ответ API · '+src.quote+' · '+tool.tool_call_id}:undefined
+ }
  const x=d.voice.attempts[r.call]
  if(x){
  const step=x.path[Number(src.source)]
@@ -26,7 +29,10 @@ function evidence(d:DB,r:ResultRecord,key:string){
  }
  const list=transcript(get(d.calls,r.call))
  const matches=list.map((m,i)=>({...m,i})).filter(m=>m.speaker==='Контакт'&&src.quote&&m.text?.includes(src.quote))
- const match=matches.find(m=>String(m.i)===src.source)|| (matches.length===1?matches[0]:undefined)
+ const position=r.items.find(i=>key.startsWith(i.item_id))
+ const index=position?schema(d,r).schema.groups.find(g=>g.id===position.group)?.fields.findIndex(f=>position.item_id+f.id===key):undefined
+ const expected=position?.group==='offers'&&index!=null&&index>=0&&index<=2?String(index===2?7:5):src.source
+ const match=matches.find(m=>String(m.i)===expected)
  if(match)return {source:String(match.i),text:duration(+match.time)+' · '+match.text}
 }
 function RecordDetails({r,editable=false,focus=''}:{focus?:string,r:ResultRecord,editable?:boolean}){
@@ -63,8 +69,22 @@ function RecordDetails({r,editable=false,focus=''}:{focus?:string,r:ResultRecord
  {r.history.map((s,i)=><small key={i}>{s}</small>)}</div>
 }
 function Refusals({id}:{id:string}){
- const d=useDB(s=>s.d)
- return <Grid rows={d.voice.refusals.filter(f=>f.campaign===id).map(f=>({...f,created:get(d.calls,f.call).created}))} cols={{Контакт:[r=><Ref k="contacts" id={r.contact}/>,r=>contact(d,r.contact).name],Причина:'reason',Телефон:'phone',Предприятие:[r=>get(d.companies,contact(d,r.contact).company).name],Кампания:[r=><Ref k="campaigns" id={r.campaign}/>],Дата:[r=>fmt(r.created),r=>r.created],Реплика:'quote',Запись:[r=><Ref k="calls" id={r.call} label="Транскрипт"/>],Проверка:[r=>r.checked||<button className="ref" onClick={()=>change(db=>Object.assign(db.voice.refusals.find(f=>f.id===r.id)!,{checked:'Проверено '+fmt(date())}))}>Проверить</button>]}}/>
+ const d=useDB(s=>s.d),[selected,select]=useState('')
+ const rows=d.voice.refusals.filter(f=>f.campaign===id).map(f=>({...f,created:get(d.calls,f.call).created,checked:('checked' in f?String(f.checked):'')}))
+ const item=rows.find(f=>f.id===selected)
+ const company=(cid:string)=>get(d.companies,contact(d,cid).company).name||'—'
+ return <><Grid rows={rows} cols={{
+ Контакт:[r=><button className="ref" onClick={()=>select(r.id)}>{contact(d,r.contact).name}</button>,r=>contact(d,r.contact).name],
+ Причина:'reason',Телефон:'phone',Предприятие:[r=>company(r.contact),r=>company(r.contact)],Дата:[r=>fmt(r.created),r=>r.created],
+ Проверка:[r=><button className="ref" onClick={()=>select(r.id)}>{r.checked||'Разобрать отказ'}</button>]}}/>
+ {item&&<Panel side title="Разбор отказа" close={()=>select('')}>
+ <Info data={{Контакт:contact(d,item.contact).name,Телефон:item.phone,Предприятие:company(item.contact),Кампания:get(d.campaigns,id).name,Дата:fmt(item.created),Причина:item.reason}}/>
+ <b>{blocked(d,contact(d,item.contact),id)?item.decision==='refused_do_not_call'?'Звонки запрещены во всех кампаниях':'Звонки ограничены в этой кампании':'Проверьте ограничения на звонки'}</b>
+ <article>{item.quote||'Нет подтверждённой цитаты'}</article>
+ <Link target="_blank" rel="noopener" className="ref" to={link(item.call)}>Транскрипт и озвучивание ↗</Link>
+ <small>Оригинальная запись недоступна. Проверка не меняет ограничения на звонки.</small>
+ {item.checked||<B onClick={()=>change(db=>Object.assign(db.voice.refusals.find(f=>f.id===item.id)!,{checked:'Проверено '+fmt(date())}))}>Отметить как проверенное</B>}
+ </Panel>}</>
 }
 function exportJson(data:unknown){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='results.json';a.click();URL.revokeObjectURL(a.href)
@@ -74,31 +94,40 @@ export function Results(){
  const [focus,highlight]=useState('')
  const c=config(d,get(d.campaigns,id))
  if(!c)return <p>Выберите кампанию, чтобы открыть её воронку и результаты.</p>
- const all=d.voice.results.filter(x=>x.campaign===id),rows=all.filter(x=>(!stage||x.stage===stage)&&(!review||x.next==='manager_review')),r=all.find(x=>x.id===selected)
+ const all=d.voice.results.filter(x=>x.campaign===id),pending=all.filter(x=>x.next==='manager_review'),rows=tab===3?pending:tab===0?all:all.filter(x=>(!stage||x.stage===stage)&&(!review||x.next==='manager_review')),r=all.find(x=>x.id===selected)
  const latest=[...new Map([...rows].reverse().map(x=>[x.contact,x])).values()]
  const stages=[...c.funnel,{id:'',name:'Без этапа',color:'#a1a1aa'}]
  const groups=[...new Map([c,...new Set(all.map(r=>schema(d,r)))].flatMap(a=>a.schema.groups).map(g=>[g.id,g])).values()]
  const fields=[...new Map([c,...new Set(all.map(r=>schema(d,r)))].flatMap(a=>[...a.schema.fields,...a.schema.groups.flatMap(g=>g.fields)]).map(f=>[f.id,f])).values()]
- const columns:Cols={Контакт:[a=><button className="ref" onClick={()=>{highlight('');select(a.record)}}>{a.name}</button>,a=>a.name]}
- const visible=['Контакт','Этап','Далее']
- const primary=c.schema.groups[0]?.fields.slice(0,3)??c.schema.fields.slice(0,3)
+ const agro=c.scenario.id==='agro'
+ const columns:Cols={}
+ if(agro)columns.Предприятие=[a=><button className="ref" onClick={()=>select(a.record)}>{a.company||'Без предприятия'}</button>,a=>a.company]
+ const contactColumn:Cols={Контакт:[a=><button className="ref" onClick={()=>{highlight('');select(a.record)}}>{a.name}</button>,a=>a.name]}
+ if(!agro||tab===3)Object.assign(columns,contactColumn)
+ if(tab===3)columns.Причина=[a=><button className="ref" onClick={()=>{highlight(a.issue);select(a.record)}}>{a.reason}</button>,a=>a.reason]
+ const visible=[...Object.keys(columns),'Контакт','Этап','Далее']
+ const first=c.schema.groups[0]?.fields||[]
+ const primary=tab===3?[]:agro?first.filter(f=>['Культура','Объём','Цена','НДС','Отгрузка'].includes(f.name)):[...first,...c.schema.fields].slice(0,3)
  for(const f of [...primary,...fields.filter(f=>!primary.some(k=>k.id===f.id))]){
  let title=f.name+(f.unit?' · '+f.unit:'')
- if(['Предприятие','Телефон','Этап','Далее','Проверка','Таблица','Соединение','Отказ'].includes(title))title+=' (ответ)'
+ if(['Контакт','Причина','Предприятие','Телефон','Этап','Далее','Проверка','Таблица','Соединение','Отказ'].includes(title))title+=' (ответ)'
  while(title in columns)title+=' ·'
  if(primary.includes(f))visible.push(title)
  columns[title]=[a=>a[f.id]!==''?<button className="ref" onClick={()=>{highlight((groups.some(g=>g.fields.some(k=>k.id===f.id))?a.id:'')+f.id);select(a.record)}}>{a[f.id]}</button>:'—',a=>f.type==='number'&&a[f.id]?+a[f.id]:a[f.id]]}
- Object.assign(columns,{Этап:'stage',Далее:'next',Предприятие:'company',Телефон:'phone',Соединение:'technical',Отказ:'decision',Проверка:'review',Таблица:'group'})
- const data=rows.flatMap(row=>(row.items.length?row.items:[null]).map(item=>{
+ Object.assign(columns,contactColumn,{Этап:'stage',Далее:'next',...agro?{}:{Предприятие:'company'},Телефон:'phone',Соединение:'technical',Отказ:'decision',Проверка:'review',Таблица:'group'})
+ const data=rows.flatMap(row=>(tab!==3&&row.items.length?row.items:[null]).map(item=>{
  const t=contact(d,row.contact),values={...row.values,...item?.values}
- return {id:item?.item_id||row.id,contactId:row.contact,record:row.id,name:t.name,phone:t.phone,company:get(d.companies,t.company).name,stage:stages.find(s=>s.id===row.stage)?.name||'—',next:label(row.next),technical:label(axes(d,get(d.calls,row.call)).technical),decision:label(row.decision),group:groups.find(g=>g.id===item?.group)?.name||'',review:row.next==='manager_review'?'На проверке':'—',...Object.fromEntries(fields.map(f=>[f.id,String(values[f.id]??'')]))}
- })).sort((a,b)=>a.phone.localeCompare(b.phone))
- return <div className="stack result-view"><Switch items={['Воронка','Таблица результатов','База отказов']} value={tab} on={set}/>
- {tab===2?<><p>Проверка отказа не снимает ограничение на звонки.</p><Refusals id={id}/></>:tab===1?<Grid key={id} hidden={Object.keys(columns).filter(k=>!visible.includes(k))} summary={slice=><div className="line"><small>Контактов · {new Set(slice.map(a=>a.contactId)).size}　Позиций · {slice.filter(a=>a.group).length}</small><Secondary disabled={!slice.length} on={()=>{
+ const due=d.voice.queue.find(q=>q.previous===row.call)?.due
+ const issue=tab===3?fields.find(f=>row.errors.includes(f.name)):undefined
+ const issueItem=issue?row.items.find(i=>groups.find(g=>g.id===i.group)?.fields.some(f=>f.id===issue.id)&&invalid(issue,i.values[issue.id])):undefined
+ return {issue:issue?(issueItem?.item_id||'')+issue.id:'',supplier:t.company||row.contact,reason:row.history.find(h=>h.includes('Уточнить:'))||row.errors.join(' · ')||'Сверить данные разговора',positions:String(tab===3?row.items.length:item?1:0),id:item?.item_id||row.id,contactId:row.contact,record:row.id,name:t.name,phone:t.phone,company:get(d.companies,t.company).name||"",stage:stages.find(s=>s.id===row.stage)?.name||'—',next:label(row.next)+(due?" · "+fmt(due):""),technical:label(axes(d,get(d.calls,row.call)).technical),decision:label(row.decision),group:groups.find(g=>g.id===item?.group)?.name||'',review:row.next==='manager_review'?'На проверке':'—',...Object.fromEntries(fields.map(f=>[f.id,String(values[f.id]??'')]))}
+ })).sort((a,b)=>a.company.localeCompare(b.company)||a.phone.localeCompare(b.phone))
+ return <div className="stack result-view"><Switch items={['Воронка','Таблица результатов','База отказов','Требуют проверки · '+pending.length]} value={tab} on={set}/>
+ {tab===2?<><p>Проверка отказа не снимает ограничение на звонки.</p><Refusals id={id}/></>:tab===1||tab===3?<Grid groupBy="supplier" key={id+":"+tab} hidden={Object.keys(columns).filter(k=>!visible.includes(k))} summary={slice=><div className="line"><small>Контактов · {new Set(slice.map(a=>a.contactId)).size}　Предприятий · {new Set(slice.filter(a=>a.company).map(a=>a.supplier)).size}　Позиций · {slice.reduce((n,a)=>n+Number(a.positions),0)}</small><Secondary disabled={!slice.length} on={()=>{
  const ids=new Set(slice.map(a=>a.id))
  const records=new Set(slice.map(a=>a.record))
- exportJson({schema:c.schema,results:rows.filter(r=>records.has(r.id)).map(r=>({...r,items:r.items.filter(i=>ids.has(i.item_id)),sources:Object.fromEntries(Object.entries(r.sources).filter(([k])=>!r.items.some(i=>!ids.has(i.item_id)&&k.startsWith(i.item_id))))}))})
- }}>Экспорт JSON</Secondary></div>} rows={data} cols={columns} tools={<><Select label="Этап" opts={c.funnel.map(({id,name})=>({id,name}))} v={stage} on={filter}/><Select label="Все записи" opts={['На проверке']} v={review} on={check}/></>}/>:<div className="lanes">{!all.length&&<article><h3>Пока нет результатов</h3><p>Здесь появятся контакты после обработки звонков.</p></article>}{stages.map(f=>{
+ exportJson({schema:c.schema,results:rows.filter(r=>records.has(r.id)).map(r=>({...r,items:tab===3?r.items:r.items.filter(i=>ids.has(i.item_id)),sources:tab===3?r.sources:Object.fromEntries(Object.entries(r.sources).filter(([k])=>!r.items.some(i=>!ids.has(i.item_id)&&k.startsWith(i.item_id))))}))})
+ }}>Экспорт JSON</Secondary></div>} rows={data} cols={columns} tools={tab===1&&<><Select label="Этап" opts={c.funnel.map(({id,name})=>({id,name}))} v={stage} on={filter}/><Select label="Все записи" opts={['На проверке']} v={review} on={check}/></>}/>:<div className="lanes">{!all.length&&<article><h3>Пока нет результатов</h3><p>Здесь появятся контакты после обработки звонков.</p></article>}{stages.map(f=>{
  const group=latest.filter(x=>x.stage===f.id||!f.id&&!c.funnel.some(a=>a.id===x.stage))
  return <section key={f.id} style={{borderColor:f.color}}><b>{f.name} · {group.length}</b>{group.map(a=>{
  const t=contact(d,a.contact),q=d.voice.queue.find(q=>q.contact===t.id&&q.campaign===id)
@@ -123,10 +152,10 @@ export function Call(){
  const messages=x?x.path.flatMap((p,i)=>[p.question,p.answer].map((text,j)=>({text,speaker:j?'Контакт':'AI',time:String(p.time+j),source:String(i)})).filter(a=>a.text)):transcript(a).map((m,i)=>({...m,source:String(i)}))
  useEffect(()=>{if(!play)return;const timer=setInterval(()=>seek(t=>t+1),1000);return ()=>clearInterval(timer)},[play])
  useEffect(()=>{if(!play)return;if(time>=+a.duration){start(false);seek(0);return}const text=messages.filter(m=>+m.time===time).map(m=>m.text).join('. ');if(text&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(text);u.lang='ru-RU';speechSynthesis.speak(u)}},[time,play])
- useEffect(()=>{if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'center'});return ()=>window.speechSynthesis?.cancel()},[])
+ useEffect(()=>{if(location.hash){const target=location.hash.slice(1);const message=messages.find(m=>'source-'+m.source===target&&m.speaker==='Контакт');if(message)seek(+message.time);document.getElementById(target)?.scrollIntoView({block:'center'})}return ()=>window.speechSynthesis?.cancel()},[])
  if(!a.id)return <Empty/>
  return <><article><Info data={{Контакт:<Ref k="contacts" id={a.contact}/>,Кампания:<Ref k="campaigns" id={a.campaign}/>,Агент:<Avatar agent={v?.agent||get(d.agents,a.agent)}/>,Время:fmt(a.created),Длительность:duration(+a.duration),Соединение:label(ax.technical),Этап:ax.business,Далее:label(ax.next),Отказ:label(ax.decision),Причина:d.voice.refusals.find(f=>f.call===id)?.reason||a.reason||'—',Перезвон:q?fmt(q.due):'—',Постобработка:x?.post||'—'}}/></article>
- <div className="two"><article><h2>Транскрипция</h2><p>Симуляция записи · системное озвучивание</p>
+ <div className="two"><article><h2>Транскрипция</h2><p>Оригинальная запись недоступна · системное озвучивание текста</p>
  {!!messages.length&&<div className="row"><Secondary on={()=>{window.speechSynthesis?.cancel();start(!play)}}>{play?'Пауза':'Воспроизвести'}</Secondary><input type="range" min={0} max={+a.duration} value={time} onChange={e=>{window.speechSynthesis?.cancel();seek(+e.target.value)}}/>{duration(time)}</div>}
  {messages.map((m,i)=><button id={m.speaker==='Контакт'?'source-'+m.source:undefined} key={i} className="info text-left" onClick={()=>{window.speechSynthesis?.cancel();seek(+m.time);start(true)}}><small>{duration(+m.time)} · {m.speaker}</small><p>{m.text}</p></button>)}</article>
  <article><h2>Собранные данные</h2>{r?<RecordDetails r={r}/>:<Empty/>}<h3>Вызовы API</h3>{x?.tools.map((t,i)=><pre key={i} id={'source-api-'+i}>{JSON.stringify({name:v?.tools.find(a=>a.id===t.tool)?.name,...t},null,2)}</pre>)}{!x?.tools.length&&<p>Нет вызовов</p>}</article></div></>

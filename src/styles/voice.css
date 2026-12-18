@@ -272,3 +272,10 @@ input[type="file"],
  .result-view .gridbox table:not(.folded) :is(td,th){min-width:8rem;max-width:19rem;overflow-wrap:break-word;word-break:normal}
  .result-view .gridbox table:not(.folded) :is(td,th):first-child{position:sticky;left:0;z-index:1;background:var(--background);min-width:11rem;border-right:1px solid var(--border)}
 }
+
+.result-view tr[data-continuation=true] td:first-child {padding-inline-start:1.75rem;color:var(--muted-foreground)}
+.result-view tr[data-continuation=true] td:first-child::before {content:'↳ ';color:var(--muted-foreground)}
+.result-view .gridbox td button.ref {overflow-wrap:normal;word-break:normal}
+[data-slot="sheet-content"] > * {flex-shrink:0;min-width:0}
+[data-slot="sheet-content"] .page-tabs [data-slot="tabs-list"] {height:auto;width:100%;flex-wrap:wrap;gap:6px 16px}
+[data-slot="sheet-content"] .page-tabs [data-slot="tabs-trigger"] {height:34px;flex:0 0 auto}

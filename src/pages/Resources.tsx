@@ -34,7 +34,7 @@ export function Agents(){
 export function Resources({api=false,names=[]}:{api?:boolean,names?:string[]}){
  const d=useDB(s=>s.d),[p,set]=useSearchParams(),k=api?'tools':'knowledge',rows=d.voice[k],id=p.get('resource'),[tab,select]=useState(0),[query,search]=useState(''),[response,show]=useState(''),[key,assign]=useState<string>(uid)
  const [r,put]=useState<Row>({id:''})
- function closeResource(){p.delete('resource');set(p)}function open(a:Row){pick('');choose('');put(a);select(0);show('');search('');p.set('resource',a.id);set(p)}
+ function closeResource(){p.delete('resource');set(p)}function open(a:Row){mark({});pick('');choose('');setParam('');setSource('');assign(uid());put(a);select(0);show('');search('');p.set('resource',a.id);set(p)}
  const row=r.id===id?r:get(rows,id||'')
  const fields:Record<string,string|[string,string|string[]]>[]= [
  {name:'Название',description:'Назначение',mode:['Доступ',['Чтение','Запись']],condition:'Условия вызова'},
@@ -51,24 +51,44 @@ export function Resources({api=false,names=[]}:{api?:boolean,names?:string[]}){
  }
  let keys:string[]=[]
  try{keys=paths(JSON.parse(row?.response||'{}'))}catch{}
+ const missing=(row.mapping||'').split(/[;\n]/).filter(Boolean).map(l=>l.split('=')[0].trim()).filter(n=>!names.includes(n))
  const archive:Row[]=JSON.parse(row.versions||'[]')
- const connections=d.campaigns.filter(c=>config(d,c)?.[k].includes(row.id))
- return <><Grid rows={rows} actions={<B onClick={()=>open({id:uid(),name:'',method:'GET',mode:'Чтение',timeout:'3000',response:'{}',type:'Текст'})}>{api?'Создать инструмент':'Добавить источник'}</B>} cols={{Название:[a=><button className="ref" onClick={()=>open(a)}>{a.name}</button>,a=>a.name],Тип:api?'method':'type',Описание:'description',Версия:'version',Обновлено:'updated'}}/>
+ const linked=(rid:string)=>d.campaigns.filter(c=>[config(d,c),d.voice.drafts[c.id]].some(cfg=>cfg&&(cfg[k].includes(rid)||(!api&&get(d.agents,cfg.agent).knowledge===rid))))
+ const connections=linked(row.id)
+ const malformed=(value:string)=>{try{JSON.parse(value);return false}catch{return true}}
+ const badFormat=api?malformed(row.response||'{}'):row.type==='JSON'&&malformed(row.content||'')
+ const [param,setParam]=useState(''),[source,setSource]=useState('')
+ const [lastTest,mark]=useState<Record<string,string>>({})
+ function updateSettings(value:Row){put(value);show('');mark({...lastTest,[row.id]:''})}
+
+ return <><Grid rows={rows} actions={<B onClick={()=>open({id:uid(),name:'',method:'GET',mode:'Чтение',timeout:'3000',response:'{}',type:'Текст'})}>{api?'Создать инструмент':'Добавить источник'}</B>} cols={{Название:[a=><button className="ref" onClick={()=>open(a)}>{a.name}</button>,a=>a.name],Тип:[a=>api?a.mode||'Чтение':a.type,a=>api?a.mode||'Чтение':a.type],Кампании:[a=>linked(a.id).map(c=>c.name).join(', ')||'—',a=>linked(a.id).length],Версия:[a=>a.version||'1',a=>+(a.version||1)],Описание:'description',Обновлено:'updated',...api?{Тест:[(a:Row)=>a.lastTest||'Нет теста'] as [(a:Row)=>string]}:{}}}/>
  {id&&row.id&&<Panel side title={api?'API · симуляция':'Источник знаний'} close={()=>closeResource()}>
  {api?<><p>Только демонстрационные значения. Не вводите секреты.</p><Switch items={['Основное','Запрос','Авторизация','Входные параметры','Ответ и сопоставление','Ошибки','Тестирование']} value={tab} on={select}/>
+ {tab===3&&names.length>0&&<article><h3>Передать данные контакта</h3>
+ <Field label="Параметр запроса" value={param} on={setParam}/><Field label="Взять значение из" options={names} value={source} on={setSource}/>
+ <Secondary disabled={!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(param)||!names.includes(source)} on={()=>{
+ const pairs=JSON.parse(row.bindings||'{}')
+ updateSettings({...row,bindings:JSON.stringify({...pairs,[param]:source})})
+ }}>Добавить параметр</Secondary></article>}
+ {tab===3&&Object.entries(JSON.parse(row.bindings||'{}') as Record<string,string>).map(([key,name])=><div key={key} className="line"><span>{key} ← {name}{names.length&&!names.includes(name)?' · поле отсутствует':''}</span><Secondary on={()=>{const pairs=JSON.parse(row.bindings);delete pairs[key];updateSettings({...row,bindings:JSON.stringify(pairs)})}}>Убрать</Secondary></div>)}
+ {tab===4&&api&&names.length>0&&missing.length>0&&<p className="err">Нет полей в текущей схеме · {missing.join(', ')}. Исправьте сопоставление ниже.</p>}
  {tab===4&&names.length>0&&<article><h3>Заполнить поле из ответа</h3><p>Введите пример ответа ниже и выберите, куда записать значение.</p><Field label="Ключ из ответа" options={keys} value={path} on={choose}/><Field label="Поле контакта" options={names} value={target} on={pick}/>
- <Secondary disabled={!keys.includes(path)||!names.includes(target)} on={()=>put({...row,mapping:[...(row.mapping||'').split(/[;\n]/).filter(l=>l.trim()&&l.split('=')[0].trim()!==target),target+'='+path].join(';')})}>Связать поля</Secondary></article>}
- {tab<6?<Fields row={row} on={put} fields={fields[tab]}/>:<><Field label="idempotency_key" value={key} on={s=>{assign(s);show('')}}/><Secondary on={()=>{const result=mockApi(row,key,!!response);show(JSON.stringify({method:row.method,url:row.url,query:row.query,body:row.body,...result},null,2))}}>Тест запроса</Secondary><pre>{response}</pre></>}</>:<>
+ <Secondary disabled={!keys.includes(path)||!names.includes(target)} on={()=>updateSettings({...row,mapping:[...(row.mapping||'').split(/[;\n]/).filter(l=>l.trim()&&l.split('=')[0].trim()!==target),target+'='+path].join(';')})}>Связать поля</Secondary></article>}
+ {tab<6?<Fields row={row} on={updateSettings} fields={fields[tab]}/>:<><p>Симуляция · {row.mode} · {row.method} {row.url}</p>{row.mode==='Запись'&&<pre>{row.body||'Тело запроса пустое'}</pre>}<Field label="Ключ повторной операции"  value={key} on={s=>{assign(s);show('')}}/><Secondary on={()=>{const result=mockApi(row,key,!!response);const message=result.status===409?'Конфликт · запросите актуальные варианты и согласуйте замену':result.status===408?'Превышено время ожидания':result.status>=400?'Ошибка '+result.status:row.mode==='Запись'?'Демо · реальная запись не выполнялась':'Демо · получен ответ'
+ mark({...lastTest,[row.id]:message})
+ show(message+'\n'+JSON.stringify({method:row.method,url:row.url,query:row.query,body:row.body,...result},null,2))}}>Тест запроса</Secondary><pre>{response}</pre></>}</>:<>
  <Fields row={row} on={put} fields={{name:'Название',description:'Описание',type:['Тип',['CSV','JSON','Markdown','FAQ','Текст','Каталог','Прайс-лист','Таблица','Справочник','Инструкции','Условия сотрудничества']],content:['Содержимое','textarea']}}/>
- <input type="file" accept=".csv,.md,.txt,.json" onChange={async e=>{const f=e.target.files?.[0];if(f&&f.size<=150000)put({...row,content:await f.text()});else toast.error('До 150 КБ')}}/>
- <Field label="Тест поиска" value={query} on={search}/>{query&&<pre>{row.content?.split('\n').filter(l=>l.toLowerCase().includes(query.toLowerCase())).join('\n')||'Нет совпадений'}</pre>}
+ <input type="file" accept=".csv,.md,.txt,.json" onChange={async e=>{const f=e.target.files?.[0];if(f&&f.size<=150000)put({...row,type:({csv:'CSV',md:'Markdown',json:'JSON'} as Record<string,string>)[f.name.split('.').pop()!.toLowerCase()]||'Текст',content:await f.text()});else toast.error('До 150 КБ')}}/>
+ <Field label="Тест поиска" value={query} on={search}/>{query&&<b>{row.name||'Новый источник'} · {row.type}</b>}{query&&<pre>{row.content?.split('\n').filter(l=>l.toLowerCase().includes(query.toLowerCase())).join('\n')||'Ничего не найдено'}</pre>}
  {d.agents.filter(a=>a.knowledge===row.id).map(a=><Ref key={a.id} k="agents" id={a.id}/>)}</>}
+ {badFormat&&<p role="alert" className="err">Неверный формат JSON. Проверьте кавычки и скобки.</p>}
+ {!!connections.length&&<p>Используется в кампаниях ниже. Активные версии сохранят прежние данные до следующего запуска.</p>}
  {connections.map(c=><Ref key={c.id} k="campaigns" id={c.id}/>)}
  {archive.map(a=><Secondary key={a.version} on={()=>put({...a,versions:row.versions,version:row.version})}>Загрузить v{a.version}</Secondary>)}
- {get(rows,row.id).id&&<Secondary on={()=>{if(confirm('Удалить из каталога? Снимки запущенных кампаний сохранятся.')){change(db=>db.voice[k]=rows.filter(a=>a.id!==row.id));closeResource()}}}>Удалить</Secondary>}<B disabled={!row.name.trim()} onClick={()=>{
+ {get(rows,row.id).id&&<Secondary on={()=>{if(confirm('Удалить из каталога? Снимки запущенных кампаний сохранятся.')){change(db=>db.voice[k]=rows.filter(a=>a.id!==row.id));closeResource()}}}>Удалить</Secondary>}<B disabled={badFormat||!row.name.trim()} onClick={()=>{
  if(api&&(!/^https?:\/\/[^@\s]+$/i.test(row.url||'')||+row.timeout>3000||+row.timeout<=0||/[:=]/.test(row.headers||'')||/bearer\s+\S+|password|token=|api[_-]?key[":=]/i.test([row.url,row.query,row.body,row.response,row.parameters].join(' '))))return toast.error('Проверьте URL, заголовки, секреты и таймаут до 3000 мс')
  const old=get(rows,row.id);const {versions,...prev}=old
- const updated={...row,updated:date(),version:String(+old.version+1||1),versions:JSON.stringify(old.id?[prev,...archive]:[])}
+ const updated={...row,...api?{lastTest:lastTest[row.id]??row.lastTest??''}:{},updated:date(),version:String(+old.version+1||1),versions:JSON.stringify(old.id?[prev,...archive]:[])}
  if(change(d=>{d.voice[k]=[updated,...rows.filter(a=>a.id!==row.id)]},'Сохранено'))closeResource()
  }}>Сохранить</B></Panel>}</>
 }

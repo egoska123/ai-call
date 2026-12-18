@@ -39,7 +39,7 @@ export function Grid({
   compact = false,
   tools,
   actions,
-  filterCount, hidden=[], summary,
+  filterCount, hidden=[], summary, groupBy,
 }: {
   rows: Row[];
   cols: Cols;
@@ -47,6 +47,7 @@ export function Grid({
   compact?: boolean;
   tools?: ReactNode;
   actions?: ReactNode;
+  groupBy?: string;
   hidden?: string[]; summary?: (rows:Row[])=>ReactNode;
   filterCount?: number;
 }) {
@@ -110,6 +111,7 @@ export function Grid({
             <Search />
             <Input
               aria-label="Поиск по таблице"
+              value={table.getState().globalFilter??""}
               placeholder={mobile ? "Поиск" : "Поиск по таблице"}
               onChange={(e) => {
                 table.setGlobalFilter(e.target.value);
@@ -201,9 +203,9 @@ export function Grid({
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows.map((r) => (
+            {table.getRowModel().rows.map((r,index,pageRows) => (
               <Fragment key={r.id}>
-                <TableRow>
+                <TableRow data-continuation={groupBy&&index>0&&r.original[groupBy]===pageRows[index-1].original[groupBy]?"true":undefined}>
                   {bulk && (
                     <TableCell>
                       <input
@@ -267,7 +269,7 @@ export function Grid({
           </TableBody>
         </Table>
       </div>
-      {!table.getRowModel().rows.length && <Empty />}
+      {!table.getRowModel().rows.length && (table.getState().globalFilter?<article><p>По запросу ничего не найдено</p><B variant="outline" onClick={()=>table.setGlobalFilter("")}>Очистить поиск</B></article>:<Empty />)}
       {(!compact || table.getPageCount() > 1) && (
         <div className="line">
           <p>Всего {table.getFilteredRowModel().rows.length}</p>

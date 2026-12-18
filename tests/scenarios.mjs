@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises'
 
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -82,6 +83,26 @@ try{
  const updated=(await data()).voice.results.find(r=>r.id===result.id)
  assert.deepEqual(updated.items.map(i=>i.values[price]),[15000,14000])
  assert.equal(updated.items[0].values[group.fields[1].id],null)
+ await page.keyboard.press('Escape')
+ await page.getByLabel('Поиск по таблице').fill('Ячмень')
+ const download=async button=>{
+ const ready=page.waitForEvent('download')
+ await button.click()
+ return readFile(await (await ready).path(),'utf8')
+ }
+ const json=JSON.parse(await download(page.getByText('Экспорт JSON',{exact:true})))
+ assert.equal(json.results.length,1)
+ assert.equal(json.results[0].items.length,1)
+ assert.equal(json.results[0].items[0].values[price],14000)
+ const csvResult=await download(page.getByTitle('Экспорт CSV'))
+ assert(csvResult.includes('Ячмень')&&!csvResult.includes('Пшеница'))
+ await click('База отказов')
+ await click('Разобрать отказ')
+ await page.getByText('Звонки запрещены во всех кампаниях').waitFor()
+ await click('Отметить как проверенное')
+ const refusal=(await data()).voice.refusals.find(f=>f.campaign===c.id)
+ assert(refusal.checked&&refusal.decision==='refused_do_not_call')
+ assert(!(await data()).voice.queue.some(q=>q.contact===refusal.contact))
  await go('/calls/'+result.call)
  await page.getByText('Вызовы API').waitFor()
  assert.deepEqual(errors,[])

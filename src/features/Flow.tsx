@@ -1,3 +1,4 @@
+import {label as statusLabel} from './status'
 import {ReactFlow,Background,MiniMap,Controls,MarkerType,useNodesState,type Node} from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {useEffect,useState} from 'react'
@@ -18,6 +19,7 @@ export function Flow({scenario:s,on,config,paths=[],publish,version,initialTest=
  const n=s.nodes.find(a=>a.id===id),edge=s.edges.find(e=>e.id===id)
  const last=x.path.at(-1),current=s.nodes.find(a=>last?s.edges.find(e=>e.id===last.edge)?.target===a.id:a.type==='Начало')
  const cfg={...(config||blank()),scenario:s}
+ const decision=decide(cfg,x,'answered')
  const events=paths.flatMap(p=>p.path)
  function draw(){return s.nodes.map(a=>{const Icon=icons[blocks.indexOf(a.type)],count=events.filter(p=>p.node===a.id).length;return {id:a.id,position:{x:a.x,y:a.y},data:{label:<span className="row"><Icon size={15}/>{a.name}{!on&&' · '+count}</span>},selected:id===a.id,style:{borderColor:test&&current===a||a.id===id?'#2563eb':a.type==='Отказ'?'#dc2626':a.type==='Завершение'?'#059669':'#a1a1aa',borderWidth:a.id===id||test&&current===a?2:1,width:185}}})}
  const [nodes,setNodes,onNodesChange]=useNodesState<Node>(draw())
@@ -53,7 +55,11 @@ export function Flow({scenario:s,on,config,paths=[],publish,version,initialTest=
  <div className="v-flow">
  {mode?<div className="stack min-w-0">{s.nodes.map((a,i)=><article key={a.id} className={a.id===id?'ring-1':''}><button className="text-left" onClick={()=>select(a.id)}>{i+1}. {a.name}</button><p>{a.text}</p>{s.edges.filter(e=>e.source===a.id).map(e=><button className="text-left ref" key={e.id} onClick={()=>select(on?e.id:e.target)}>{e.label} → {s.nodes.find(b=>b.id===e.target)?.name}</button>)}{on&&i>0&&<button onClick={()=>{const nodes=[...s.nodes];nodes.splice(i,1);nodes.splice(i-1,0,a);update({nodes})}}>↑ Выше</button>}</article>)}</div>:<div className="canvas"><ReactFlow nodes={nodes} onNodesChange={onNodesChange} edges={s.edges.map(e=>({...e,label:e.label+(!on?' · '+events.filter(p=>p.edge===e.id).length:''),selected:e.id===id,markerEnd:{type:MarkerType.ArrowClosed}}))} nodesDraggable={!!on} nodesConnectable={!!on} deleteKeyCode={null} onPaneClick={()=>select('')} onNodeClick={(_,a)=>select(a.id)} onEdgeClick={(_,e)=>select(e.id)} onNodeDragStop={(_,a)=>update({nodes:s.nodes.map(b=>b.id===a.id?{...b,...a.position}:b)})} onConnect={e=>connect(e.source,e.target)} fitView><Background/><Controls/>{innerWidth>960&&<MiniMap/>}</ReactFlow></div>}
  {panel}</div>
- {test&&<article><h3>Симуляция · {current?.name||'Завершено'}</h3>{x.path.map((p,i)=><p key={i}>{p.question} → {p.answer}</p>)}{current&&<form className="row" onSubmit={e=>{e.preventDefault();const copy=structuredClone(x);step(cfg,copy,current,answer,x.path.length*5,v.tools,v.knowledge,'test');record(copy);input('')}}><span>{current.text}</span><Input placeholder="Реплика или Поле=значение" value={answer} onChange={e=>input(e.target.value)}/><B>Дальше</B></form>}<pre>{JSON.stringify({поля:x.values,строки:x.items,API:x.tools,...decide(cfg,x,'answered')},null,2)}</pre></article>}
+ {test&&<article className={initialTest?"order-first":""}><h3>Симуляция · {current?.name||'Завершено'}</h3>{x.path.map((p,i)=><p key={i}>{p.question} → {p.answer}</p>)}{current&&<form className="row" onSubmit={e=>{e.preventDefault();const copy=structuredClone(x);step(cfg,copy,current,answer,x.path.length*5,v.tools,v.knowledge,'test');record(copy);input('')}}><span>{current.text}</span><Input placeholder="Реплика или Поле=значение" value={answer} onChange={e=>input(e.target.value)}/><B>Дальше</B></form>}<h3>Собранные данные</h3>
+ {cfg.schema.fields.map(f=><p key={f.id}>{f.name} · {String(x.values[f.id]??'—')}</p>)}
+ {x.items.map((item,i)=><div key={item.item_id}><b>Позиция {i+1}</b>{cfg.schema.groups.find(g=>g.id===item.group)?.fields.map(f=><p key={f.id}>{f.name} · {String(item.values[f.id]??'—')}</p>)}</div>)}
+ <p>{current?'Предварительный итог':'Итог'} · {cfg.funnel.find(f=>f.id===decision.stage)?.name||'Без этапа'} · {statusLabel(decision.next)} · {statusLabel(decision.decision)}</p>
+ <details><summary>Технические данные и вызовы API</summary><pre>{JSON.stringify({поля:x.values,строки:x.items,API:x.tools,...decision},null,2)}</pre></details></article>}
  </div>
 }
 export function Scenarios(){
