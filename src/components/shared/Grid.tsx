@@ -34,6 +34,7 @@ export type Cols = Record<
 export function Grid({
   rows,
   cols,
+  onRowClick, actionColumn,
   selection, bulk,
   compact = false,
   tools,
@@ -42,6 +43,8 @@ export function Grid({
 }: {
   rows: Row[];
   cols: Cols;
+  onRowClick?: (row: Row) => void;
+  actionColumn?: string;
   selection?:{ids:string[],on:(ids:string[])=>void};
   bulk?: (sel: Row[]) => ReactNode;
   compact?: boolean;
@@ -258,7 +261,17 @@ export function Grid({
                   {(settings ? r.getAllCells() : r.getVisibleCells())
                     .slice(0, folded ? 2 : undefined)
                     .map((c) => (
-                      <TableCell key={c.id} data-muted={settings && !c.column.getIsVisible() || undefined}>
+                      <TableCell key={c.id}
+                        data-muted={settings && !c.column.getIsVisible() || undefined}
+                        className={onRowClick && c.column.id !== actionColumn ? "cursor-pointer" : undefined}
+                        onClick={onRowClick && c.column.id !== actionColumn ? event => {
+                          const target = event.target;
+                          if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
+                          if (target.closest("a,button,input,label,select,textarea,[role=button]")) return;
+                          if (window.getSelection()?.type === "Range") return;
+                          onRowClick(r.original);
+                        } : undefined}
+                      >
                         {renderCell(c.column.id,r.original)}
                       </TableCell>
                     ))}

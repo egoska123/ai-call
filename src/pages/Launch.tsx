@@ -154,6 +154,7 @@ const quickStatuses = [
   { status: "Активна", label: "Активные", tone: "mint", icon: AudioLines },
 ] as const;
 export function Campaigns() {
+  const navigate = useNavigate();
   const d = useDB((s) => s.d),
     [status, set] = useState(""),
     [agent, filter] = useState("");
@@ -193,6 +194,8 @@ export function Campaigns() {
       </div>
       <Grid
         rows={rows}
+        onRowClick={row => navigate(row.id)}
+        actionColumn="Действия"
         filterCount={[status, agent].filter(Boolean).length}
         resetFilters={() => {
           set("");

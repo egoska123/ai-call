@@ -48,6 +48,18 @@ try{
  await key('Enter')
  assert(await header.getAttribute('aria-sort'))
  }
+ await go('/campaigns')
+ const campaign=p.locator('tbody tr').filter({has:p.locator('a[href="/campaigns/k0"]')})
+ const actions=campaign.locator('td').last()
+ await actions.click({position:{x:2,y:2}})
+ assert.equal(new URL(p.url()).pathname,'/campaigns')
+ if(width===390){
+   await actions.getByLabel('Подробности').click()
+   await p.locator('dl .campaign-actions').waitFor()
+   assert.equal(new URL(p.url()).pathname,'/campaigns')
+ }
+ await campaign.locator('td').nth(1).click({position:{x:3,y:3}})
+ await p.waitForURL('**/campaigns/k0')
  await go('/results?campaign=k0&tab=1')
  const query=p.getByLabel('Поиск по таблице')
  await query.fill('Пшеница')
