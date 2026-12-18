@@ -77,7 +77,7 @@ export function finish(d:DB,r:Row){
  }
  if(result.next==='schedule_date'){
  const exact=x.intent.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/)?.[0]
- if(!exact||exact<=zoned(c.zone)||isNaN(Date.parse(exact)))errors.push('Уточнить время')
+ if(!exact||exact<=zoned(c.zone)||isNaN(Date.parse(exact)))errors.push(/август/i.test(x.intent)?'Август · уточнить день и время':'Уточнить дату и время')
  else due=exact
  }
  if(errors.length&&x.technical==='answered')result.next='manager_review'

@@ -67,13 +67,15 @@ export function Wizard(){
  function edit(fn:(c:CampaignConfig)=>void){fn(c);persist()}
  function patch(values:Partial<CampaignConfig>){edit(c=>Object.assign(c,values))}
  function go(n:number){persist();p.set('step',String(n));p.set('edit',c.id);set(p);window.scrollTo(0,0)}
+ const campaign=get(d.campaigns,c.id),published=version(d,campaign.activeVersion)
  const audience=eligible(d,c),profile=get(d.telephony,c.profile),agent=get(d.agents,c.agent)
  const errors=[!c.name.trim()||!c.goal.trim()||!agent.id||agent.archived?'Укажите название, цель и доступного агента':'',!audience.length?'Выберите доступные контакты':'',inspect(c.scenario,c)[0]?.message||c.knowledge.some(id=>!get(d.voice.knowledge,id).id)&&'Выберите доступный справочник',schemaErrors(c)[0],c.funnel.some(f=>!f.name.trim())||c.rules.some(r=>!r.actions.length||r.conditions.some(x=>!x.field||!x.op||!['заполнено','пусто'].includes(x.op)&&!x.value)||r.actions.some(a=>!a.kind||a.kind==='Этап'&&!c.funnel.some(f=>f.id===a.value)||a.kind==='API'&&!c.tools.includes(a.value)))?'Проверьте этапы, условия и действия':'',c.tools.some(id=>!get(d.voice.tools,id).id)?'Проверьте инструменты':'',!profile.id||profile.status!=='Подключён'||!c.zone||!c.start||c.end<=c.start||![c.attempts,c.parallel,c.interval].every(x=>Number.isInteger(x)&&x>0)||c.parallel>+profile.lines||!!c.number&&!numbersFor(profile).includes(c.number)?'Проверьте подключение, рабочее окно и лимиты':'']
  const members=d.contacts.filter(t=>active(t)&&(!list||d.voice.lists.find(l=>l.id===list)?.contacts.includes(t.id))&&(!only||available(d,t,c.id))&&[t.name,t.phone,t.segment].join(' ').toLowerCase().includes(search.toLowerCase()))
  function numbersFor(profile:Row){return [profile.name,...(profile.numbers||'').split(',').map(s=>s.trim())].filter(Boolean)}
  const numbers=numbersFor(profile)
  function launch(){if(errors.some(Boolean))return;const ok=change(db=>{draft(db,c);publish(db,{...c,number:c.number||profile.name,contacts:audience.map(t=>t.id)})},'Конфигурация сохранена');if(ok)nav('/telephony?campaign='+c.id)}
- return <><div className="line"><b>{c.name||'Без названия'}</b><small>{saved===false?'Ошибка сохранения':saved?'Черновик сохранён':'Шаг '+(i+1)+' из 7'}</small><Secondary on={persist}>Сохранить черновик</Secondary></div>
+ return <><div className="line"><b>{c.name||'Без названия'}</b><small role="status">{saved===false?'Есть несохранённые изменения · повторите сохранение':saved||d.voice.drafts[c.id]?'Черновик сохранён':published?'Без изменений':'Новый черновик'}</small><Secondary on={persist}>Сохранить черновик</Secondary></div>
+ <div className="row"><small>Агент · {agent.name||'не выбран'}</small><small>Состояние · {campaign.status||'Черновик'}</small><small>Активная версия · {published?fmt(published.created):'нет'}</small><small>Шаг {i+1} из 7</small></div>
  <div className="wizard"><nav>{steps.map((s,j)=><button aria-current={i===j?'step':undefined} key={s} onClick={()=>go(j)}><span>{j+1}</span>{s}</button>)}</nav><div className="stack min-w-0"><h2>{steps[i]}</h2>
  {i===0&&<><Field label="Шаблон" options={['Агрозакупки','С нуля']} value={c.scenario.id==='agro'?'Агрозакупки':'С нуля'} on={v=>{if(v)patch({...v==='Агрозакупки'?template(true):blank(),id:c.id,agent:c.agent,contacts:c.contacts})}}/>
  <Field label="Название" id="name" value={c.name} on={name=>patch({name})}/><Field label="Описание" type="textarea" value={c.description} on={description=>patch({description})}/><Field label="Цель обзвона" value={c.goal} on={goal=>patch({goal})}/>
@@ -86,7 +88,7 @@ export function Wizard(){
  <Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})}/></>}
  {i===3&&<Schema c={c} edit={edit}/>}
  {i===4&&<Rules c={c} edit={edit}/>}
- {i===5&&<><Multi items={d.voice.tools} ids={c.tools} on={tools=>patch({tools})}/><Resources api names={c.schema.fields.map(f=>f.name)}/><p>Для вызова добавьте блок API на шаге 3 или действие в правиле.</p></>}
+ {i===5&&<><Multi items={d.voice.tools} ids={c.tools} on={tools=>patch({tools})}/><Resources api names={c.schema.fields.map(f=>f.name)} campaignMode/><p>Для вызова добавьте блок API на шаге 3 или действие в правиле.</p></>}
  {i===6&&<><div className="v-fields"><Field label="Профиль ОАТС" options={d.telephony.map(a=>({id:a.id,name:a.provider||a.name}))} value={c.profile} on={profile=>patch({profile,number:get(d.telephony,profile).name})}/><Field label="Исходящий номер" options={[...new Set(numbers)]} value={c.number||profile.name} on={number=>patch({number})}/><Field label="Часовой пояс" options={Intl.supportedValuesOf('timeZone')} value={c.zone} on={zone=>patch({zone})}/>
  {(['start','end','parallel','attempts','interval','schedule'] as const).map((k,j)=><Field key={k} label={['С','До','Параллельные звонки','Попытки','Интервал, мин','Запланировать запуск'][j]} type={j<2?'time':j===5?'datetime-local':'number'} value={c[k]} on={v=>patch({[k]:j>=2&&j<=4?+v:v})}/>)}</div>
  <article><h2>Готовность к запуску</h2>

@@ -24,6 +24,8 @@ npm.cmd test
 npm.cmd run test:routes
 node tests/ux.mjs
 node tests/roadmap.mjs
+node tests/api-ux.mjs
+node tests/review.mjs
 ~~~
 
 ## Что попробовать

@@ -14,9 +14,13 @@ export {Telephony} from './Phone'
 const contact=(d:DB,id:string)=>get(d.contacts,id)
 const link=(id:string)=>'/calls/'+id
 function schema(d:DB,r:ResultRecord){return version(d,get(d.calls,r.call).version)?.config||config(d,get(d.campaigns,r.campaign))}
+function containsFact(text:string,value:string){
+ if(!/^\d+$/.test(value.trim()))return text.includes(value)
+ return text.match(/\d+/g)?.includes(value.trim())
+}
 function evidence(d:DB,r:ResultRecord,key:string){
  const src=r.sources[key]
- if(!src)return
+ if(!src||!src.quote?.trim())return
  if(src.source.startsWith('api-')){
  const tool=d.voice.attempts[r.call]?.tools[Number(src.source.slice(4))]
  return tool?{...src,text:'Ответ API · '+src.quote+' · '+tool.tool_call_id}:undefined
@@ -24,11 +28,11 @@ function evidence(d:DB,r:ResultRecord,key:string){
  const x=d.voice.attempts[r.call]
  if(x){
  const step=x.path[Number(src.source)]
- if(step?.answer?.includes(src.quote))return {...src,text:duration(step.time+1)+' · '+step.answer}
+ if(step?.answer&&containsFact(step.answer,src.quote))return {...src,text:duration(step.time+1)+' · '+step.answer}
  return
  }
  const list=transcript(get(d.calls,r.call))
- const matches=list.map((m,i)=>({...m,i})).filter(m=>m.speaker==='Контакт'&&src.quote&&m.text?.includes(src.quote))
+ const matches=list.map((m,i)=>({...m,i})).filter(m=>m.speaker==='Контакт'&&src.quote&&m.text&&containsFact(m.text,src.quote))
  const position=r.items.find(i=>key.startsWith(i.item_id))
  const index=position?schema(d,r).schema.groups.find(g=>g.id===position.group)?.fields.findIndex(f=>position.item_id+f.id===key):undefined
  const expected=position?.group==='offers'&&index!=null&&index>=0&&index<=2?String(index===2?7:5):src.source
@@ -63,7 +67,7 @@ function RecordDetails({r,editable=false,focus=''}:{focus?:string,r:ResultRecord
  if(copy.stage!==r.stage)audit.push('Этап → '+c.funnel.find(f=>f.id===copy.stage)?.name)
  Object.assign(r,structuredClone(copy),{next:!partial&&r.next==='manager_review'?'complete':r.next,errors:partial?r.errors:[],history:[fmt(date())+(partial?' · Уточнить: '+reason.trim()+' · ':' · Проверено · ')+audit.join(', '),...r.history]})
  const call=get(d.calls,r.call);call.business=r.stage;call.next=r.next
- put(structuredClone(r));fail('')
+ put(structuredClone(r));note('');fail('')
  },partial?'Оставлено на проверке':'Результат проверен')
  }}>{reason.trim()?'Сохранить для уточнения':'Сохранить проверку'}</B></>}
  {r.history.map((s,i)=><small key={i}>{s}</small>)}</div>

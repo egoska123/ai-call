@@ -96,10 +96,17 @@ export function bindInputs(tool:Row,c:CampaignConfig,x:ScenarioExecution){
  }))
  return {...tool,parameters:JSON.stringify(values)}
 }
+export function operationId(raw:string){
+ try{
+ const id=JSON.parse(raw)?.operation_id
+ return typeof id==='string'?id.trim():typeof id==='number'&&Number.isFinite(id)?String(id):''
+ }catch{return ''}
+}
 export function mockApi(t:Row,key:string,duplicate=false):ToolCall{
  const write=t.mode==='Запись',ms=Number(t.ms)||210
  const status=ms>Math.min(+t.timeout||3000,3000)?408:write&&duplicate?409:!t.url?400:Number(t.code)||200
- return {tool_call_id:uid(),time:0,parameters:t.parameters||'',tool:t.id,status,ms,key:write?key:undefined,response:status>=400?status===409?'Conflict':status===408?'Таймаут':'Ошибка запроса':write?JSON.stringify({operation_id:key}):t.response||'{}'}
+ const missing=write&&status>=200&&status<300&&!operationId(t.response)
+ return {tool_call_id:uid(),time:0,parameters:t.parameters||'',tool:t.id,status:missing?422:status,ms,key:write?key:undefined,response:status>=400?status===409?'Conflict':status===408?'Таймаут':'Ошибка запроса':t.response||'{}'}
 }
 export function step(c:CampaignConfig,x:ScenarioExecution,n:ScenarioNode,answer:string,time:number,tools:Row[],knowledge:Row[],key:string){
  const edges=c.scenario.edges.filter(e=>e.source===n.id)
@@ -125,7 +132,7 @@ export function step(c:CampaignConfig,x:ScenarioExecution,n:ScenarioNode,answer:
  }catch{call.status=422;call.response='Ошибка формата ответа'}
  }
  match=call.status>=400?'ошибка':'успех'
- question=(call.ms>1000?'Минуту, уточню данные. ':'')+(call.status===409?'Этот вариант уже недоступен. Уточним замену?':call.status>=400?'Не удалось получить ответ':tool.mode==='Запись'?'Операция подтверждена · '+call.key:tool.name+' · '+call.status)}
+ question=(call.ms>1000?'Минуту, уточню данные. ':'')+(call.status===409?'Этот вариант уже недоступен. Уточним замену?':call.status>=400?'Не удалось получить ответ':tool.mode==='Запись'?'Демо · ID операции '+operationId(call.response):tool.name+' · '+call.status)}
  }
  if(n.type==='Знания')question=knowledge.find(t=>t.id===n.resource)?.content||question
  const source=String(x.path.length)
