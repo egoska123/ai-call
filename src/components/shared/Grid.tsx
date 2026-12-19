@@ -226,7 +226,7 @@ export function Grid({
                     }}
                     onClick={c.column.getToggleSortingHandler()}
                   >
-                    {c.id}
+                    {c.column.id === actionColumn ? <span className="sr-only">{c.id}</span> : c.id}
                     {c.column.getCanSort() &&
                       !compact &&
                       (c.column.getIsSorted()

@@ -1,3 +1,4 @@
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import {DeliverySettings,deliveryError,useNumbers} from "@/features/DeliverySettings"
 import {delivery} from "@/services/voiceApi"
 import {VoiceTest} from "@/features/VoiceTest"
@@ -67,6 +68,27 @@ function draft(db: DB, c: CampaignConfig) {
       updated: date(),
     });
 }
+function CampaignAction({label, icon: Icon, slot, compact, onClick}: {
+  label: string;
+  icon: typeof Play;
+  slot: "primary" | "stop" | "menu";
+  compact: boolean;
+  onClick: () => void;
+}) {
+  if (!compact && slot !== "menu")
+    return <B variant="outline" size="sm" onClick={onClick}>{label}</B>;
+  return (
+    <Tooltip delayDuration={300}>
+      <TooltipTrigger asChild>
+        <B variant="ghost" size="icon-sm" aria-label={label} data-action={slot} onClick={onClick}>
+          <Icon size={18} />
+        </B>
+      </TooltipTrigger>
+      <TooltipContent sideOffset={6}>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function Actions({ r, compact = false }: { r: Row; compact?: boolean }) {
   const [open, show] = useState(false),
     nav = useNavigate(),
@@ -84,44 +106,20 @@ function Actions({ r, compact = false }: { r: Row; compact?: boolean }) {
       save("campaigns", { id: r.id, status: "Остановлена" });
   }
   return (
-    <div className={compact ? "row campaign-actions" : "row"}>
+    <div className={compact ? "campaign-actions" : "row"} role="group" aria-label={"Действия · " + r.name}>
       {(running || paused) && (
-        <B
-          variant="outline"
-          size="sm"
-          title={paused ? "Возобновить" : "Пауза"}
-          onClick={() => save("campaigns", { id: r.id, status: paused ? "Активна" : "На паузе" })}
-        >
-          {compact && (paused ? <Play /> : <Pause />)}
-          <span>{paused ? "Возобновить" : "Пауза"}</span>
-        </B>
+        <CampaignAction compact={compact} slot="primary" icon={paused ? Play : Pause}
+          label={paused ? "Возобновить" : "Пауза"}
+          onClick={() => save("campaigns", { id: r.id, status: paused ? "Активна" : "На паузе" })} />
       )}
       {(running || paused || r.status === "Запланирована") && (
-        <B
-          variant={compact ? "ghost" : "outline"}
-          size={compact ? "icon-sm" : "sm"}
-          title="Остановить"
-          aria-label="Остановить"
-          onClick={stop}
-        >
-          {compact ? <Square /> : "Остановить"}
-        </B>
+        <CampaignAction compact={compact} slot="stop" icon={Square} label="Остановить" onClick={stop} />
       )}
       {(stopped || r.status === "Черновик") && (
-        <B variant="outline" title="К запуску" size="sm" onClick={() => nav(edit + "&step=6")}>
-          {compact && <Play />}
-          <span>К запуску</span>
-        </B>
+        <CampaignAction compact={compact} slot="primary" icon={Play} label="К запуску"
+          onClick={() => nav(edit + "&step=6")} />
       )}
-      <B
-        title="Действия"
-        aria-label="Действия"
-        variant="ghost"
-        size="icon-sm"
-        onClick={() => show(true)}
-      >
-        <Ellipsis />
-      </B>
+      <CampaignAction compact={compact} slot="menu" icon={Ellipsis} label="Действия" onClick={() => show(true)} />
       {open && (
         <Panel title={r.name} close={() => show(false)}>
           <B onClick={() => nav(edit)}>Редактировать</B>

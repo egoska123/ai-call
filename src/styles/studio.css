@@ -904,9 +904,6 @@ body {
     visibility: hidden;
   }
 }
-.campaign-actions [data-size="sm"] svg {
-  display: none;
-}
 @container (max-width:1080px) {
   .campaign-list .gridbox table:not(.folded) :is(td, th) {
     padding-inline: 6px !important;
@@ -917,26 +914,10 @@ body {
   .campaign-list .gridbox .campaign-progress {
     min-width: 70px;
   }
-  .campaign-list .gridbox .campaign-actions {
-    gap: 1px;
-  }
-  .campaign-actions [data-size="icon-sm"] {
-    width: 28px;
-  }
 }
 @container (min-width:620px) and (max-width:940px) {
-  .campaign-actions [data-size="sm"] {
-    width: 30px;
-  }
-  .campaign-actions [data-size="sm"] svg {
-    display: block;
-  }
-  .campaign-actions [data-size="sm"] span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .campaign-list .gridbox table:not(.folded) :is(td, th) {
+    padding-inline: 5px !important;
   }
   .workspace .campaign-list .gridbox table:not(.folded) td:first-child {
     min-width: 8rem;
@@ -958,22 +939,31 @@ body {
   font-size: 12px;
 }
 .campaign-actions {
-  gap: 3px;
-  justify-content: end;
+  display: grid;
+  grid-template-columns: repeat(3, 34px);
+  column-gap: 8px;
+  width: max-content;
+  align-items: center;
+  margin-inline-start: auto;
 }
-.campaign-actions [data-size="sm"] {
-  font-size: 12px;
-  height: 30px;
+.campaign-actions [data-action] {
+  grid-row: 1;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
 }
-.campaign-actions [title="Остановить"] svg {
-  width: 14px;
-  height: 14px;
-}
-.campaign-actions [title="Остановить"]:hover {
+.campaign-actions [data-action] svg { width: 18px; height: 18px; }
+.campaign-actions [data-action="primary"] {grid-column: 1}
+.campaign-actions [data-action="stop"] {grid-column: 2}
+.campaign-actions [data-action="menu"] {grid-column: 3}
+.campaign-actions [data-action="stop"]:is(:hover,:focus-visible) {
   color: var(--brand-red);
+  background: color-mix(in srgb, var(--brand-red) 14%, transparent);
 }
-.campaign-list .gridbox table:not(.folded) th:last-child {
-  text-align: right;
+.workspace .campaign-list .gridbox table:not(.folded) td:has(.campaign-actions) {
+  width: 1%;
+  padding: 10px 14px !important;
+  border-inline-start: 1px solid var(--border);
 }
 .campaign-list .gridbox table:not(.folded) td {
   height: 61px;
@@ -1063,10 +1053,7 @@ body {
   .campaign-list .gridbox .folded td {
     height: 54px;
   }
-  .campaign-actions {
-    justify-content: start;
-    flex-wrap: wrap;
-  }
+  .folded .campaign-actions {margin-inline-start: 0}
 }
 
 @media (max-width: 570px) {
@@ -1348,7 +1335,6 @@ html { scrollbar-gutter: stable; }
 
 /* Campaigns, agent profiles and setup */
 .campaign-list > .line {margin-bottom: 10px}
-.campaign-actions [title="Остановить"] {margin-inline-start: 12px}
 .fold-note, .step-picker, body:has(.voice-test) .sim-control {display:none}
 .folded .fold-note {display:block;margin-top:5px;line-height:1.4}
 .agents.cards {grid-template-columns:repeat(auto-fit,minmax(min(100%,max(350px,30%)),1fr))}
