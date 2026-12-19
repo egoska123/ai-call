@@ -1,6 +1,6 @@
 import {useIsMobile} from "@/hooks/use-mobile"
 import {Hangup} from "@/features/Integrations"
-import { ArrowRight, ArrowUpRight } from "@/components/ui/icons";
+import { ChevronLeft, ChevronRight, ArrowUpRight } from "@/components/ui/icons";
 import { DisclosureSummary } from "@/components/ui/disclosure";
 import {choices,label} from '@/features/status'
 import {B,Link,Ref,Switch,useTab,useState,Panel,Empty,Info,Select} from '@/components/shared/common'
@@ -115,6 +115,26 @@ export function Results(){
  const listMode=(layout??(mobile?0:1))===0
  const [lane,pickLane]=useState('all')
  const board=useRef<HTMLDivElement>(null)
+ const [edges,setEdges]=useState({left:false,right:false})
+ useEffect(()=>{
+   const el=board.current
+   if(!el||listMode||tab!==0)return
+   function measure(){
+     if(!el)return
+     setEdges({left:el.scrollLeft>1,right:el.scrollWidth-el.clientWidth-el.scrollLeft>1})
+   }
+   const observer=new ResizeObserver(measure)
+   observer.observe(el)
+   el.addEventListener('scroll',measure)
+   measure()
+   return ()=>{observer.disconnect();el.removeEventListener('scroll',measure)}
+ },[id,listMode,tab])
+ function slide(direction:number){
+   const el=board.current
+   if(!el||el.children.length<2)return
+   const step=el.children[1].getBoundingClientRect().left-el.children[0].getBoundingClientRect().left
+   el.scrollBy({left:direction*step,behavior:'smooth'})
+ }
  const [focus,highlight]=useState('')
  const c=config(d,get(d.campaigns,id))
 
@@ -170,10 +190,10 @@ export function Results(){
  <div className="line board-tools">
  <Select required label="Этап воронки" v={lane} opts={[{id:'all',name:'Все этапы · '+latest.length},...lanes.map(f=>({id:f.key,name:f.name+' · '+f.items.length}))]} on={jump}/>
  <Switch items={['Список','Доска']} value={listMode?0:1} on={v=>{view(v);pickLane('all');board.current?.scrollTo(0,0)}}/>
- {!listMode&&<B variant="outline" onClick={()=>{
- const el=board.current
- if(el)el.scrollTo({left:el.scrollLeft+el.clientWidth>=el.scrollWidth-1?0:el.scrollLeft+Math.max(240,el.clientWidth-240),behavior:'smooth'})
- }}>Дальше <ArrowRight/></B>}
+ {!listMode&&(edges.left||edges.right)&&<div className="flex gap-2">
+   <B size="icon" variant="outline" aria-label="Этапы влево" disabled={!edges.left} onClick={()=>slide(-1)}><ChevronLeft/></B>
+   <B size="icon" variant="outline" aria-label="Этапы вправо" disabled={!edges.right} onClick={()=>slide(1)}><ChevronRight/></B>
+ </div>}
  </div>
  <div ref={board} className={listMode?"lane-list":"lanes"}>{lanes.filter(f=>!listMode||(lane==='all'&&f.items.length>0)||lane===f.key).map(f=>
  <section key={f.key} data-empty={!f.items.length} style={listMode?{borderTopColor:f.color}:undefined}>

@@ -65,7 +65,15 @@ try {
     assert(Math.abs((await header.boundingBox()).y - top) < 1);
     assert(await header.evaluate(el => getComputedStyle(el).backgroundColor.startsWith("rgb(")));
   }
+  await p.setViewportSize({width: 1800, height: 900});
+  await button("Этапы вправо").waitFor({state:"hidden"});
   await p.setViewportSize({width: 1366, height: 700});
+  await button("Этапы вправо").waitFor();
+  assert(await button("Этапы влево").isDisabled());
+  await button("Этапы вправо").click();
+  await p.locator('button[aria-label="Этапы влево"]:enabled').waitFor();
+  await button("Этапы влево").click();
+  await p.locator('button[aria-label="Этапы влево"]:disabled').waitFor();
   await checkLaneScroll();
   await p.getByRole("tab", { name: "Список" }).click();
   await checkListHeader();
