@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { VoiceConversation } from "@elevenlabs/client";
-import { B, Link } from "@/components/shared/common";
+import { useNavigate } from "react-router-dom";
+import { DisclosureSummary } from "@/components/ui/disclosure";
+import { B, Link, Select } from "@/components/shared/common";
 import { Check, Field } from "./fields";
 import { PhoneCall, PhoneOff } from "@/components/ui/icons";
 import { VoiceApiError, explain, webrtcSession, hasSecureApi } from "@/services/voiceApi";
@@ -8,7 +10,18 @@ import { VoiceApiError, explain, webrtcSession, hasSecureApi } from "@/services/
 type Line = { key: string; who: string; text: string };
 type Run = { controller: AbortController; session?: VoiceConversation };
 
-export function VoiceTest({ campaign, onText }: { campaign: string; onText: () => void }) {
+export function VoiceTest({
+  campaign,
+  selected,
+  campaigns,
+  onText,
+}: {
+  selected: string;
+  campaigns: { id: string; name?: string }[];
+  campaign: string;
+  onText: () => void;
+}) {
+  const navigate = useNavigate();
   const [id, identify] = useState(campaign);
   const [approved, allow] = useState(false);
   const [phase, setPhase] = useState<"idle" | "connecting" | "live" | "ending" | "ended">("idle");
@@ -136,30 +149,45 @@ export function VoiceTest({ campaign, onText }: { campaign: string; onText: () =
     }
   }
   return (
-    <article>
+    <article className="voice-test">
       <div className="line">
         <h2>Разговор через микрофон</h2>
         <span>ElevenLabs · WebRTC</span>
       </div>
       {!active && (
         <>
-          <p>
-            Тест использует версию кампании на сервере. Локальный черновик не передаётся. Уточните ID,
-            если он отличается от локального.
-          </p>
-          <Field
-            label="ID кампании на сервере"
-            value={id}
-            on={(value) => {
-              identify(value);
-              allow(false);
-            }}
-          />
-          <Check
-            checked={approved}
-            on={allow}
-            label="Понимаю, что разговор может записываться, а инструменты агента могут изменять реальные данные."
-          />
+          <label className="v-field">
+            <span>Кампания</span>
+            <Select
+              required
+              label="Кампания"
+              opts={campaigns}
+              v={selected}
+              on={(v) => {
+                allow(false);
+                navigate("/campaigns/" + v + "?test=voice");
+              }}
+            />
+          </label>
+          <p>Для разговора используется версия на сервере. Изменения локального черновика не передаются.</p>
+          <details>
+            <DisclosureSummary>Дополнительные настройки</DisclosureSummary>
+            <Field
+              label="ID кампании на сервере"
+              value={id}
+              on={(value) => {
+                identify(value);
+                allow(false);
+              }}
+            />
+          </details>
+          <div className="consent">
+            <Check
+              checked={approved}
+              on={allow}
+              label="Понимаю, что разговор может записываться, а инструменты агента могут изменять реальные данные."
+            />
+          </div>
           {!supported && (
             <p role="alert" className="err">
               Для микрофона нужны HTTPS или localhost и поддержка WebRTC.
@@ -173,6 +201,7 @@ export function VoiceTest({ campaign, onText }: { campaign: string; onText: () =
         </p>
       )}
       <div className="row">
+        <b className="live-pill">Реальный голосовой тест</b>
         {!active ? (
           <>
             <B disabled={!supported || !approved || !id.trim()} onClick={start}>
@@ -212,9 +241,7 @@ export function VoiceTest({ campaign, onText }: { campaign: string; onText: () =
         )}
       </div>
       {phase === "ended" && (
-        <p role="status">
-          Разговор завершён. Запись и результаты обработки зависят от настроек сервера.
-        </p>
+        <p role="status">Разговор завершён. Запись и результаты обработки зависят от настроек сервера.</p>
       )}
       {conversation && <small>ID разговора · {conversation}</small>}
       {(phase === "live" || lines.length > 0) && (

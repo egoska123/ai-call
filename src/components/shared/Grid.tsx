@@ -152,18 +152,18 @@ export function Grid({
               {!!filterCount && <small>{filterCount}</small>}
             </B>
           )}
-          <span className="table-count">Всего {table.getFilteredRowModel().rows.length}</span>
+          {!onExportJson&&<span className="table-count">Всего {table.getFilteredRowModel().rows.length}</span>}
           <div className="grid-commands">
             <B variant="outline" size="icon" aria-label="Колонки" title="Колонки" ref={columnsButton} aria-pressed={settings} onClick={() => show(!settings)}>
               <Columns3 />
             </B>
-            <B variant="outline" className="export-button" aria-label="Экспорт CSV" title="Экспорт CSV" onClick={download}>
-              <Download /><span>Экспорт </span>CSV
+            <B variant="outline" className="export-button" aria-label="Экспорт CSV" title={onExportJson?"CSV · строки таблицы, видимые колонки":"Экспорт CSV"} onClick={download}>
+              <Download /><span>Экспорт </span>CSV{onExportJson&&<small className="export-unit"> · строки</small>}
             </B>
             {onExportJson && (
-              <B variant="outline" className="export-button" aria-label="Экспорт JSON" title="Экспорт JSON"
+              <B variant="outline" className="export-button" aria-label="Экспорт JSON" title="JSON · результаты с позициями"
                 disabled={!table.getFilteredRowModel().rows.length} onClick={() => onExportJson(visibleRows())}>
-                <Download /><span>Экспорт </span>JSON
+                <Download /><span>Экспорт </span>JSON<small className="export-unit"> · результаты</small>
               </B>
             )}
             {actions}
@@ -320,7 +320,7 @@ export function Grid({
       {!table.getRowModel().rows.length && (table.getState().globalFilter?<article><p>По запросу ничего не найдено</p><B variant="outline" onClick={()=>table.setGlobalFilter("")}>Очистить поиск</B></article>:filterCount&&resetFilters?<article role="status"><p>По выбранным фильтрам нет записей</p></article>:emptyHint?<article role="status">{emptyHint}</article>:<Empty />)}
       {(!compact || table.getPageCount() > 1) && (
         <div className="line">
-          <p>Всего {table.getFilteredRowModel().rows.length}</p>
+          <p>{onExportJson?"Строк":"Всего"} {table.getFilteredRowModel().rows.length}</p>
           <div className="row">
             <B
               size="sm"

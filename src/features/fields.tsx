@@ -22,7 +22,7 @@ export function Field({
   error?: string;
 }) {
   return (
-    <label className="v-field">
+    <label className="v-field" data-invalid={!!error}>
       <span className="text-xs font-medium text-foreground">{label}</span>
       {options ? (
         <Select
@@ -177,7 +177,7 @@ export const portraits = [
 })
 export function Avatar({ agent }: { agent: Row }) {
   const name=agent.name||agent.id||'А'
-  const index=Number(agent.portrait??Array.from(name).reduce((a,c)=>a+c.charCodeAt(0),0))%portraits.length
+  const index=Number(agent.portrait??(/^a\d+$/.test(agent.id)?agent.id.slice(1):Array.from(agent.id||name).reduce((a,c)=>a+c.charCodeAt(0),0)))%portraits.length
   return (
     <span className="inline-flex items-center gap-2 font-medium text-foreground">
       {agent.photo || agent.id ? (

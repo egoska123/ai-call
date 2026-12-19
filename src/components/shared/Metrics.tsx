@@ -61,7 +61,7 @@ export function StatusTile({
         <strong>{value.toLocaleString("ru-RU")}</strong>
         {total > 0 && (
           <span className="tile-ratio" title="Доля кампаний с этим статусом">
-            {(value / total).toLocaleString("ru-RU", { style: "percent", maximumFractionDigits: 1 })}
+            из {total}
           </span>
         )}
         <Wave tone={tone} />

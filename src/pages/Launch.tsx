@@ -155,6 +155,7 @@ const quickStatuses = [
 ] as const;
 export function Campaigns() {
   const navigate = useNavigate();
+  const [collapsed,collapse]=useState(()=>window.matchMedia("(max-width: 600px)").matches);
   const d = useDB((s) => s.d),
     [status, set] = useState(""),
     [agent, filter] = useState("");
@@ -180,7 +181,8 @@ export function Campaigns() {
     });
   return (
     <div className="campaign-list">
-      <div className="metric-grid" role="group" aria-label="Быстрые фильтры кампаний">
+      <div className="line"><h3>Быстрые фильтры</h3><button className="ref" aria-expanded={!collapsed} onClick={()=>collapse(!collapsed)}>{collapsed?'Показать':'Свернуть'}</button></div>
+      {!collapsed && <div className="metric-grid" role="group" aria-label="Быстрые фильтры кампаний">
         {quickStatuses.map(({ status: key, ...props }) => (
           <StatusTile
             key={key}
@@ -191,7 +193,7 @@ export function Campaigns() {
             onClick={() => set(status === key ? "" : key)}
           />
         ))}
-      </div>
+      </div>}
       <Grid
         rows={rows}
         onRowClick={row => navigate(row.id)}
@@ -219,9 +221,9 @@ export function Campaigns() {
         cols={{
           Кампания: [
             (r) => (
-              <Link className="ref" to={r.id}>
+              <div><Link className="ref" to={r.id}>
                 {r.name}
-              </Link>
+              </Link><div className="fold-note"><StatusBadge value={r.status}/></div></div>
             ),
             (r) => r.name,
           ],
@@ -290,14 +292,14 @@ export function Campaign() {
     return (
       <>
         <div className="line">
-          <h2>Тестирование · {channel===1?"серверная версия":draft ? "черновик" : "активная версия"}</h2>
+          <h2>Тестирование · {channel===1?"голос":draft ? "черновик" : "активная версия"}</h2>
           <Link className="ref" to={"/campaigns/" + id}>
             Вернуться к обзору
           </Link>
         </div>
         <Switch items={["Текстовая симуляция", "Голосовой тест"]} value={channel} on={switchChannel} />
         {channel === 1 ? (
-          <VoiceTest campaign={sample.serverId?.trim()||id} onText={()=>switchChannel(0)}/>
+          <VoiceTest key={id} selected={id} campaigns={d.campaigns.filter(active)} campaign={sample.serverId?.trim()||id} onText={()=>switchChannel(0)}/>
         ) : (
           <>
             <article>
@@ -372,28 +374,31 @@ export function Wizard(){
  function patch(values:Partial<CampaignConfig>){edit(c=>Object.assign(c,values))}
  function go(n:number){persist();p.set('step',String(n));p.set('edit',c.id);set(p);window.scrollTo(0,0)}
  const campaign=get(d.campaigns,c.id),published=version(d,campaign.activeVersion)
- const remote=useNumbers(i===6)
+ const remote=useNumbers(i===6 && !!c.useVoximplant)
+ const [attempted,attempt]=useState(false)
  const audience=eligible(d,c),profile=get(d.telephony,c.profile),agent=get(d.agents,c.agent)
- const errors=[!c.name.trim()||!c.goal.trim()||!agent.id||agent.archived?'Укажите название, цель и доступного агента':'',!audience.length?'Выберите доступные контакты':'',inspect(c.scenario,c)[0]?.message||c.knowledge.some(id=>!get(d.voice.knowledge,id).id)&&'Выберите доступный справочник',schemaErrors(c)[0],c.funnel.some(f=>!f.name.trim())||c.rules.some(r=>!r.actions.length||r.conditions.some(x=>!x.field||!x.op||!['заполнено','пусто'].includes(x.op)&&!x.value)||r.actions.some(a=>!a.kind||a.kind==='Этап'&&!c.funnel.some(f=>f.id===a.value)||a.kind==='API'&&!c.tools.includes(a.value)))?'Проверьте этапы, условия и действия':'',c.tools.some(id=>!get(d.voice.tools,id).id)?'Проверьте инструменты':'',deliveryError(c,profile,remote)]
+ const invalidAgent=!agent.id||!!agent.archived
+ const errors=[!c.name.trim()?'Введите название':!c.goal.trim()?'Укажите цель обзвона':invalidAgent?'Выберите агента':'',!audience.length?'Выберите доступные контакты':'',inspect(c.scenario,c)[0]?.message||c.knowledge.some(id=>!get(d.voice.knowledge,id).id)&&'Выберите доступный справочник',schemaErrors(c)[0],c.funnel.some(f=>!f.name.trim())||c.rules.some(r=>!r.actions.length||r.conditions.some(x=>!x.field||!x.op||!['заполнено','пусто'].includes(x.op)&&!x.value)||r.actions.some(a=>!a.kind||a.kind==='Этап'&&!c.funnel.some(f=>f.id===a.value)||a.kind==='API'&&!c.tools.includes(a.value)))?'Проверьте этапы, условия и действия':'',c.tools.some(id=>!get(d.voice.tools,id).id)?'Проверьте инструменты':'',deliveryError(c,profile,remote)]
  const members=d.contacts.filter(t=>active(t)&&(!list||d.voice.lists.find(l=>l.id===list)?.contacts.includes(t.id))&&(!only||available(d,t,c.id))).map(t=>({id:t.id,name:t.name,company:get(d.companies,t.company).name||'',phone:t.phone,segment:t.segment||'',access:available(d,t,c.id)?'Доступен':'Исключён'}))
  function launch(){if(errors.some(Boolean))return;const ok=change(db=>{draft(db,c);publish(db,{...c,number:c.number||profile.name,contacts:audience.map(t=>t.id)})},'Конфигурация сохранена');if(ok)nav('/telephony?campaign='+c.id)}
- return <><div className="line"><b>{c.name||'Без названия'}</b><small role="status">{saved===false?'Есть несохранённые изменения · повторите сохранение':saved||d.voice.drafts[c.id]?'Черновик сохранён':published?'Без изменений':'Новый черновик'}</small><Secondary on={persist}>Сохранить черновик</Secondary></div>
- <div className="row"><small>Агент · {agent.name||'не выбран'}</small><small>Состояние · {campaign.status||'Черновик'}</small><small>Активная версия · {published?fmt(published.created):'нет'}</small><small>Шаг {i+1} из 7</small></div>
+ return <><div className="draft-line"><b>{c.name||'Без названия'}</b><small role="status">{saved===false?'Есть несохранённые изменения · повторите сохранение':saved||d.voice.drafts[c.id]?'Черновик сохранён':published?'Без изменений':'Новый черновик'}</small><Secondary on={persist}>Сохранить черновик</Secondary></div>
+ <div className="row draft-meta"><small>Агент · {agent.name||'не выбран'}</small><small>Состояние · {campaign.status||'Черновик'}</small><small>Активная версия · {published?fmt(published.created):'нет'}</small><small>Шаг {i+1} из 7</small></div>
+ <div className="step-picker"><Select required label="Шаг настройки" v={String(i)} opts={steps.map((name,j)=>({id:String(j),name:'Шаг '+(j+1)+' из 7 · '+name}))} on={v=>{if(v)go(+v)}}/></div>
  <div className="wizard"><nav>{steps.map((s,j)=><button aria-current={i===j?'step':undefined} key={s} onClick={()=>go(j)}><span>{j+1}</span>{s}</button>)}</nav><div className="stack min-w-0"><h2>{steps[i]}</h2>
  {i===0&&<><Field label="Шаблон" options={['Агрозакупки','С нуля']} value={c.scenario.id==='agro'?'Агрозакупки':'С нуля'} on={v=>{if(v)patch({...v==='Агрозакупки'?template(true):blank(),id:c.id,agent:c.agent,contacts:c.contacts})}}/>
- <Field label="Название" id="name" value={c.name} on={name=>patch({name})}/><Field label="Описание" type="textarea" value={c.description} on={description=>patch({description})}/><Field label="Цель обзвона" value={c.goal} on={goal=>patch({goal})}/>
- <Field label="AI-агент" options={d.agents.filter(active)} value={c.agent} on={agent=>patch({agent})}/><div className="line">{agent.id&&<Avatar agent={agent}/>}<Secondary on={()=>{persist();nav('/agents/new?return='+encodeURIComponent('/campaigns/new?edit='+c.id))}}>Создать агента</Secondary></div></>}
+ <Field error={attempted&&!c.name.trim()?"Введите название":undefined} label="Название" id="name" value={c.name} on={name=>patch({name})}/><Field label="Описание" type="textarea" value={c.description} on={description=>patch({description})}/><Field error={attempted&&!c.goal.trim()?"Укажите цель обзвона":undefined} label="Цель обзвона" value={c.goal} on={goal=>patch({goal})}/>
+ <Field error={attempted&&invalidAgent?"Выберите агента":undefined} label="AI-агент" options={d.agents.filter(active)} value={c.agent} on={agent=>patch({agent})}/>{!attempted&&invalidAgent&&<small>Выберите агента</small>}<div className="line">{agent.id&&<Avatar agent={agent}/>}<Secondary on={()=>{persist();nav('/agents/new?return='+encodeURIComponent('/campaigns/new?edit='+c.id))}}>Создать агента</Secondary></div></>}
  {i===1&&<><div className="line"><Select label="Все базы" opts={d.voice.lists.map(({id,name})=>({id,name}))} v={list} on={select}/><ImportContacts on={ids=>patch({contacts:[...new Set([...c.contacts,...ids])]})}/></div>
  <div className="row"><Check label="Только доступные" checked={only} on={limit}/><b>К обзвону · {audience.length}</b><small>Исключено · {c.contacts.length-audience.length}</small></div>
  <Grid rows={members} selection={{ids:c.contacts,on:contacts=>patch({contacts})}} cols={{Контакт:'name',Телефон:'phone',Предприятие:'company',Сегмент:'segment',Допуск:'access'}}
  summary={slice=><div className="row"><Secondary disabled={!slice.length} on={()=>patch({contacts:[...new Set([...c.contacts,...slice.map(t=>t.id)])]})}>Выбрать найденные · {slice.length}</Secondary><Secondary disabled={!c.contacts.length} on={()=>patch({contacts:[]})}>Снять весь выбор</Secondary><small>Выбрано · {c.contacts.length}</small></div>}/></>}
- {i===2&&<><Field label="Цель разговора" value={c.goal} on={goal=>patch({goal})}/><Field label="Инструкции для AI и обработка возражений" type="textarea" value={c.instructions} on={instructions=>patch({instructions})}/>
- <h3>Подключённые справочники</h3><Multi items={d.voice.knowledge} ids={c.knowledge} on={knowledge=>patch({knowledge})}/><Resources/>
+ {i===2&&<><details><DisclosureSummary>Цель и инструкции</DisclosureSummary><Field label="Цель разговора" value={c.goal} on={goal=>patch({goal})}/><Field label="Инструкции для AI и обработка возражений" type="textarea" value={c.instructions} on={instructions=>patch({instructions})}/>
+ </details><details><DisclosureSummary>Подключённые справочники · {c.knowledge.length}</DisclosureSummary><Multi items={d.voice.knowledge} ids={c.knowledge} on={knowledge=>patch({knowledge})}/><Resources/></details>
  <Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})}/></>}
  {i===3&&<Schema c={c} edit={edit}/>}
  {i===4&&<Rules c={c} edit={edit}/>}
  {i===5&&<><Multi items={d.voice.tools} ids={c.tools} on={tools=>patch({tools})}/><Resources api names={c.schema.fields.map(f=>f.name)} groups={c.schema.groups} campaignMode/><p>Для вызова добавьте блок API на шаге 3 или действие в правиле.</p></>}
- {i===6&&<><DeliverySettings c={c} profiles={d.telephony} profile={profile} remote={remote} patch={patch}/>
+ {i===6&&<><article className="launch-summary"><b>Симуляция · {c.useVoximplant?"Номера Voximplant RU":"Локальная линия"} · доступно контактов {audience.length}</b>{errors.some(Boolean)&&<button className="err text-left" onClick={()=>go(errors.findIndex(Boolean))}>{errors.find(Boolean)}</button>}</article><DeliverySettings c={c} profiles={d.telephony} profile={profile} remote={remote} patch={patch}/>
  <article><h2>Готовность к запуску</h2>
  <p>Симуляция · новая версия из черновика · {c.name}</p><p>{agent.name||'Выберите агента'} · {c.number||(!c.useVoximplant&&profile.name)||'Номер не выбран'} · {c.zone}</p>
  <p>{c.schedule?c.schedule.replace('T',' '):'После запуска'} · с {c.start} до {c.end}</p>
@@ -402,7 +407,7 @@ export function Wizard(){
  <b>Новых звонков в очереди · {audience.filter(t=>!d.voice.queue.some(q=>q.campaign===c.id&&q.contact===t.id)&&!d.calls.some(a=>a.campaign===c.id&&a.contact===t.id)).length}</b>
  <small>Повторно не добавляем тех, кто уже в очереди или кому звонили в этой кампании. При запуске сохранится новая версия настроек.</small></article>
  <details open><DisclosureSummary>Предпросмотр конфигурации</DisclosureSummary><Preview c={c}/></details><p>Текстовый тест воспроизводит сценарий без звонка клиенту и без добавления в очередь.</p><Secondary on={()=>show(!test)}>{test?"Закрыть тест":"Текстовая симуляция"}</Secondary>{test&&<Flow scenario={c.scenario} config={c} on={scenario=>patch({scenario})} initialTest/>}</>}
- {errors.map((e,j)=>e&&(i===6||i===j)?<button key={j} className="err text-left" onClick={()=>go(j)}>{steps[j]} · {e}</button>:null)}
- <div className="line"><Secondary disabled={!i} on={()=>go(i-1)}>Назад</Secondary>{i<6?<B onClick={()=>go(i+1)}>Продолжить<ChevronRight/></B>:<B disabled={test||errors.some(Boolean)} onClick={launch}>{c.schedule>zoned(c.zone||'UTC')?'Запланировать':'Запустить кампанию'}</B>}</div>
+ {errors.map((e,j)=>e&&(i===6?j!==errors.findIndex(Boolean):i===j&&i!==0)?<button key={j} className="err text-left" onClick={()=>go(j)}>{steps[j]} · {e}</button>:null)}
+ <div className="line">{i>0?<Secondary on={()=>go(i-1)}>Назад</Secondary>:<span/>}{i<6?<B onClick={()=>{if(i===0&&errors[0]){attempt(true);requestAnimationFrame(()=>document.querySelector<HTMLElement>('.wizard [data-invalid=true] :is(input,button)')?.focus());return}go(i+1)}}>Продолжить<ChevronRight/></B>:<B disabled={test||errors.some(Boolean)} onClick={launch}>{c.schedule>zoned(c.zone||'UTC')?'Запланировать':'Запустить кампанию'}</B>}</div>
  </div></div></>
 }

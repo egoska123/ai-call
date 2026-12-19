@@ -107,7 +107,7 @@ function Layout({ children }: { children: ReactNode }) {
           {id && (
             <Link className="back-link" to={path === "contacts" ? "/telephony?tab=2" : "/" + path}>
               <ChevronLeft size={16} />
-              Назад
+              {path==="campaigns" && id==="new" ? "К кампаниям" : "Назад"}
             </Link>
           )}
           {!id && section === "campaigns" && (

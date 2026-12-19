@@ -70,6 +70,7 @@ function visibleSettings(raw: Payload) {
   const values: Values = {};
   for (const [key, , kind] of specs) {
     const value = raw[key];
+    if (kind === "password" && raw[key + "_configured"] === false) values[key + "_missing"] = "1";
     if (kind !== "password" && (typeof value === "string" || typeof value === "number"))
       values[key] = String(value);
   }
@@ -118,7 +119,9 @@ function Settings({
     notify("");
     try {
       await saveCredentials(changes);
-      update({ ...saved, ...visibleSettings(changes) });
+      const next = { ...saved, ...visibleSettings(changes) };
+      for (const key of Object.keys(changes)) delete next[key + "_missing"];
+      update(next);
       set({});
       notify("Настройки сохранены на сервере.");
     } catch (e) {
@@ -136,9 +139,7 @@ function Settings({
       }}
     >
       <p>Настройки общие для всех кампаний. Заполните только те поля, которые хотите изменить.</p>
-      {!online && (
-        <p role="status">Для редактирования нужен доступ к API. В симуляции ключи недоступны.</p>
-      )}
+      {!online && <p role="status">Для редактирования нужен доступ к API. В симуляции ключи недоступны.</p>}
       <form
         className="stack"
         autoComplete="off"
@@ -158,13 +159,7 @@ function Settings({
                 <span>{label}</span>
                 <Input
                   type={
-                    secret
-                      ? "password"
-                      : kind === "number"
-                        ? "number"
-                        : kind === "phone"
-                          ? "tel"
-                          : "text"
+                    secret ? "password" : kind === "number" ? "number" : kind === "phone" ? "tel" : "text"
                   }
                   aria-label={label}
                   autoComplete={secret ? "new-password" : "off"}
@@ -186,8 +181,8 @@ function Settings({
         </div>
         {index === 0 && (
           <p>
-            Для внешней АТС зарегистрируйте SIP-транк и настройте SIP URI в панели Voximplant. Публичный
-            адрес сервера задаётся в «Обработке звонков».
+            Для внешней АТС зарегистрируйте SIP-транк и настройте SIP URI в панели Voximplant. Публичный адрес
+            сервера задаётся в «Обработке звонков».
           </p>
         )}
         {index === 1 && (
@@ -345,30 +340,41 @@ export function Integrations() {
     <div className="stack integrations">
       <div className="line">
         <h2>Подключения для всех кампаний</h2>
-        <B variant="outline" disabled={loading || checking} onClick={() => retry(reload + 1)}>
-          Обновить
+      </div>
+      <div className={error || issue ? "line consent" : "line"}>
+        <p role={issue ? "alert" : "status"}>
+          {loading
+            ? "Проверяем доступ к API…"
+            : error ||
+              (issue ? "Проверка Voximplant · " + issue : "API доступен. Настройки применяются на сервере.")}
+        </p>
+        <B
+          variant="outline"
+          disabled={loading || checking}
+          onClick={() => (issue ? verify() : retry(reload + 1))}
+        >
+          {error || issue ? "Повторить" : "Обновить"}
         </B>
       </div>
-      <p role="status">
-        {loading
-          ? "Проверяем доступ к API…"
-          : error || "API доступен. Изменения настроек применяются на сервере."}
-      </p>
+
       <div className="cards">
-        {groups.map(({ name, description, icon: Icon }, i) => (
+        {groups.map(({ name, description, icon: Icon, fields }, i) => (
           <article key={name}>
             <div className="row">
               <Icon size={20} />
               <h3>{name}</h3>
             </div>
             <p>{description}</p>
+            {online && fields.some(([key]) => values[key + "_missing"]) && (
+              <b className="attention">Ключ не настроен</b>
+            )}
             <div className="stack">
               {i === 0 && values.voximplant_caller_id && <b>{values.voximplant_caller_id}</b>}
               {i === 1 && values.elevenlabs_llm_model && <b>{values.elevenlabs_llm_model}</b>}
               {i === 2 && values.postcall_llm_model && <b>{values.postcall_llm_model}</b>}
               <div className="row">
                 <B variant="outline" disabled={loading || checking} onClick={() => edit(i)}>
-                  {online ? "Настроить" : "Посмотреть поля"}
+                  {online ? "Настроить" : ["Параметры АТС", "Настройки голоса", "Поля обработки"][i]}
                 </B>
                 {i === 0 && (
                   <B disabled={!online || checking} onClick={verify}>
@@ -380,11 +386,7 @@ export function Integrations() {
           </article>
         ))}
       </div>
-      {issue && (
-        <p role="alert" className="err">
-          {issue}
-        </p>
-      )}
+
       {connected && (
         <article>
           <div className="row">

@@ -60,10 +60,10 @@ export function Flow({scenario:s,on,config,paths=[],publish,version,initialTest=
  </div>:n?<article><b>{n.name}</b>{n.text}<p>Входов · {events.filter(e=>e.node===id).length}</p>{events.filter(e=>e.node===id).slice(0,5).map((e,i)=><p key={i}>{e.answer}</p>)}</article>:null
  return <div className={'stack flow-root '+(full?'fullscreen':'')}>
  <div className="row"><b>{s.name} {version?'· v'+version:''}</b><Switch items={['Граф','Этапы']} value={mode} on={setMode}/>
- {on&&<><Secondary disabled={!past.length} on={()=>{forward([s,...future]);on(past.at(-1)!);back(past.slice(0,-1))}}>Отменить</Secondary><Secondary disabled={!future.length} on={()=>{back([...past,s]);on(future[0]);forward(future.slice(1))}}>Повторить</Secondary>
+ {on&&<><Secondary on={check}>Проверить</Secondary><Secondary on={()=>{if(test||check()){run(!test);record(execution())}}}>{test?'Закрыть тест':'Тестировать'}</Secondary>
+ <details><DisclosureSummary>Ещё</DisclosureSummary><div className="row"><Secondary disabled={!past.length} on={()=>{forward([s,...future]);on(past.at(-1)!);back(past.slice(0,-1))}}>Отменить</Secondary><Secondary disabled={!future.length} on={()=>{back([...past,s]);on(future[0]);forward(future.slice(1))}}>Повторить</Secondary>
  <Secondary on={()=>update({nodes:s.nodes.map((a,i)=>({...a,x:40+(i%3)*240,y:50+Math.floor(i/3)*150}))})}>Разложить</Secondary>
- <Secondary on={check}>Проверить</Secondary><Secondary on={()=>{if(test||check()){run(!test);record(execution())}}}>{test?'Закрыть тест':'Тестировать'}</Secondary>
- {publish&&<B onClick={()=>check()&&publish()}>Опубликовать</B>}{history}</>}
+ </div></details>{publish&&<B onClick={()=>check()&&publish()}>Опубликовать</B>}{history}</>}
  <Secondary on={()=>expand(!full)}>{full?'Свернуть':'На весь экран'}</Secondary></div>
  {errors.map((e,i)=><button className="err text-left" key={i} onClick={()=>select(e.id)}>{e.message}</button>)}
  {on&&<div className="row"><Secondary on={()=>toggle(!library)}>{library?<Minus/>:<Plus/>} Блоки</Secondary>{library&&blocks.map(t=><button className="ref" key={t} onClick={()=>add(t)}><Plus size={15} className="inline-icon"/> {t}</button>)}</div>}

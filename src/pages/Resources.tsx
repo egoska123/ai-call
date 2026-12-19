@@ -23,18 +23,19 @@ export function Agents(){
  const rows=d.agents.filter(a=>active(a)&&a.name.toLowerCase().includes(q.toLowerCase()))
  if(!id)return <><PageActions><Input placeholder="Поиск по имени" className="max-w-64" value={q} onChange={e=>input(e.target.value)}/><B asChild><Link to="new">Создать агента</Link></B></PageActions>
  <div className="cards agents">{rows.map(a=><article key={a.id}>
- <div className="line"><Avatar agent={a}/><StatusBadge value={a.status}/></div>
- <b>{a.role||a.goal||'Роль не задана'}</b>
- {a.description&&<p>{a.description}</p>}
- <div className="agent-stats">{[['Голос',a.voice],['Кампании',campaigns(a).length],['Звонки',calls(a).length]].map(([key,value])=><div key={key}><small>{key}</small><b>{value||0}</b></div>)}</div>
+ <div className="line"><div className="agent-name"><Avatar agent={a}/><small>{a.role||a.goal||"Роль не задана"}</small></div><StatusBadge value={a.status}/></div>
+
+ <div className="agent-stats">{[['Кампании',campaigns(a).length],['Звонки',calls(a).length]].map(([key,value])=><div key={key}><small>{key}</small><b>{value||0}</b></div>)}</div>
  {actions(a)}</article>)}</div>{!rows.length&&<p>Агенты не найдены</p>}</>
  if(!r.id)return <Empty/>
+ const dirty=id==='new'||JSON.stringify(r)!==JSON.stringify(get(d.agents,id))
  const answer=r.fallback||r.intro||'Здравствуйте!'
  return <><Switch items={['Личность и поведение','Голос','Тестирование']} value={tab} on={select}/>
- <div className="agent-editor"><article className="agent-profile"><Avatar agent={r}/>
+ <div className="line save-agent"><small role="status">{dirty?"Есть изменения":"Без изменений"}</small><B disabled={!r.name.trim()||!r.voice} onClick={()=>{save('agents',{...r,version:String(Number(r.version||0)+1)});nav(params.get('return')?.startsWith('/campaigns/new')?params.get('return')!:'/agents')}}>Сохранить агента</B></div>
+ <div className="agent-editor"><div className="stack"><article className="agent-profile"><Avatar agent={r}/>
  {tab===0&&<><div className="row">{portraits.map((url,i)=><button key={i} aria-label={'Аватар '+(i+1)} aria-pressed={!r.photo&&r.portrait===String(i)} onClick={()=>put({...r,portrait:String(i),photo:''})}><img className="avatar" alt="" src={url}/></button>)}</div>
  <label className="upload photo-upload">Загрузить фото<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>150000||!/^image\/(png|jpeg|webp)$/.test(f.type))return toast.error('PNG, JPEG или WebP до 150 КБ');const reader=new FileReader();reader.onload=()=>put({...r,photo:String(reader.result)});reader.readAsDataURL(f)}}/></label></>}
- <small>Кампании · {campaigns(r).length}</small>{campaigns(r).map(c=><Ref key={c.id} k="campaigns" id={c.id}/>)}</article>
+ </article><article><h3>Связанные кампании · {campaigns(r).length}</h3>{campaigns(r).map(c=><Ref key={c.id} k="campaigns" id={c.id}/>)}</article></div>
  <article>{tab===0&&<><h2>Профиль</h2><Fields row={r} on={put} fields={{name:'Имя',role:'Должность',description:'Описание',intro:'Представление'}}/>
  <h2>Поведение</h2><Fields row={r} on={put} fields={{tone:'Тон',limits:'Ограничения',interrupt:['Перебивания',['Разрешены','Запрещены']],fallback:'Нестандартные вопросы',transfer:'Передача человеку'}}/>
  <small>Сценарий, справочники и правила задаются отдельно в каждой кампании.</small></>}
@@ -44,7 +45,7 @@ export function Agents(){
  {campaigns(r).map(c=><Link className="ref" key={c.id} to={'/campaigns/'+c.id+'?test=voice'}>{c.name}</Link>)}
  {!campaigns(r).length&&<p>Сохраните агента и назначьте его кампании.</p>}</>}
  </article></div>
- <B disabled={!r.name.trim()||!r.voice} onClick={()=>{save('agents',{...r,version:String(Number(r.version||0)+1)});nav(params.get('return')?.startsWith('/campaigns/new')?params.get('return')!:'/agents')}}>Сохранить агента</B></>
+ </>
 }
 export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api?:boolean,names?:string[],groups?:RepeatableGroup[],campaignMode?:boolean}){
  const d=useDB(s=>s.d),[p,set]=useSearchParams(),k=api?'tools':'knowledge',rows=d.voice[k],id=p.get('resource'),[tab,select]=useState(0),[query,search]=useState('')

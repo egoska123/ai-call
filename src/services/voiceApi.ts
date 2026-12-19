@@ -58,7 +58,11 @@ export async function readCredentials(signal?: AbortSignal) {
   const result = await request("/system/credentials", "GET", undefined, signal);
   if (!isObject(result)) throw new VoiceApiError(unavailable);
   const source = isObject(result.credentials) ? result.credentials : result;
-  return Object.fromEntries(Object.entries(source).filter(([key]) => !key.endsWith("_api_key")));
+  const safe = Object.fromEntries(Object.entries(source).filter(([key]) => !key.endsWith("_api_key")));
+  for (const [key,value] of Object.entries(source)) {
+    if (key.endsWith("_api_key") && (value === null || value === "" || value === false)) safe[key+"_configured"]=false;
+  }
+  return safe;
 }
 export async function saveCredentials(values: Payload) {
   await request("/system/credentials", "PUT", values);

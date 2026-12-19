@@ -17,7 +17,7 @@ try{
   await heading.waitFor()
   await p.evaluate(()=>document.fonts.ready)
   const notice=await heading.locator('..').boundingBox()
-  const lanes=await p.locator('.lanes').boundingBox()
+  const lanes=await p.locator('.lanes,.lane-list').boundingBox()
   assert(notice.width>=lanes.width-2 && notice.y+notice.height<=lanes.y+1)
   assert((await heading.boundingBox()).height<50)
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

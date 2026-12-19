@@ -31,6 +31,7 @@ await p.route("**/api/**", (route) => {
             ? {
                 voximplant_account_id: 77,
                 voximplant_api_key: "DO_NOT_RETURN",
+                elevenlabs_api_key: null,
                 elevenlabs_tts_speed: 1.02,
                 elevenlabs_llm_model: "glm-52",
               }
@@ -54,6 +55,7 @@ await p.route("**/api/**", (route) => {
 });
 try {
   await go("/telephony?tab=3");
+  await text("Ключ не настроен").waitFor();
   await button("Настроить").first().click();
   assert.equal(await field("ID аккаунта").inputValue(), "77");
   const key = field("Ключ Platform API");
@@ -78,7 +80,7 @@ try {
   await button("Проверить подключение").click();
   await p.getByRole("alert").filter({ hasText: "АТС не подтвердила" }).waitFor();
   failConnect = false;
-  await button("Проверить подключение").click();
+  await button("Повторить").click();
   await text("+79991111111 · +79992222222").waitFor();
   await text("Управление активным звонком").click();
   await button("Завершить звонок Voximplant").click();
@@ -144,10 +146,14 @@ try {
   );
   offline = true;
   await go("/telephony?tab=3");
-  await text("Посмотреть поля").waitFor();
+  await text("Параметры АТС").waitFor();
   assert(await button("Проверить подключение").isDisabled());
-  await button("Посмотреть поля").first().click();
+  await button("Параметры АТС").first().click();
   assert(await field("Ключ Platform API").isDisabled());
+  await button("Закрыть").click();
+  offline = false;
+  await button("Повторить").click();
+  await button("Настроить").first().waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "Settings, key isolation, connection errors, hangup, campaign delivery, WebRTC contract and offline state passed",

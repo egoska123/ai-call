@@ -3,14 +3,7 @@ import type { CampaignConfig } from "@/entities/voice";
 import type { Row } from "@/entities/model";
 import { B, Link, Select } from "@/components/shared/common";
 import { Field } from "./fields";
-import {
-  canSyncDelivery,
-  syncDelivery,
-  callerIds,
-  delivery,
-  explain,
-  webAddress,
-} from "@/services/voiceApi";
+import { canSyncDelivery, syncDelivery, callerIds, delivery, explain, webAddress } from "@/services/voiceApi";
 
 export function useNumbers(enabled: boolean) {
   const [result, set] = useState<{ numbers: string[]; error?: string; loading: boolean }>({
@@ -36,9 +29,7 @@ export function useNumbers(enabled: boolean) {
 
 function localNumbers(profile: Row) {
   return [
-    ...new Set(
-      [profile.name, ...(profile.numbers || "").split(",").map((s) => s.trim())].filter(Boolean),
-    ),
+    ...new Set([profile.name, ...(profile.numbers || "").split(",").map((s) => s.trim())].filter(Boolean)),
   ];
 }
 
@@ -104,9 +95,11 @@ export function DeliverySettings({
       <article>
         <div className="line">
           <h3>Исходящая линия</h3>
-          <B variant="outline" disabled={remote.loading} onClick={remote.refresh}>
-            Обновить номера
-          </B>
+          {c.useVoximplant && (
+            <B variant="outline" disabled={remote.loading} onClick={remote.refresh}>
+              Обновить номера
+            </B>
+          )}
         </div>
         <div className="v-fields">
           <label className="v-field">
@@ -142,30 +135,28 @@ export function DeliverySettings({
           </label>
         </div>
         <div className="line">
-          <p role="status">
-            {remote.loading
-              ? "Загружаем номера…"
-              : remote.error
-                ? "Номера Voximplant недоступны. " + remote.error
-                : remote.numbers.length
-                  ? "Доступно номеров Voximplant · " + remote.numbers.length
-                  : "В Voximplant нет доступных номеров."}
-          </p>
+          {c.useVoximplant && (
+            <p role="status">
+              {remote.loading
+                ? "Загружаем номера…"
+                : remote.error
+                  ? "Номера Voximplant недоступны. " + remote.error
+                  : remote.numbers.length
+                    ? "Доступно номеров Voximplant · " + remote.numbers.length
+                    : "В Voximplant нет доступных номеров."}
+            </p>
+          )}
           <Link to="/telephony?tab=3" className="ref">
             Настроить подключения
           </Link>
         </div>
         {c.useVoximplant && (
-          <Field
-            label="ID кампании на сервере"
-            value={c.serverId}
-            on={(serverId) => patch({ serverId })}
-          />
+          <Field label="ID кампании на сервере" value={c.serverId} on={(serverId) => patch({ serverId })} />
         )}
         {c.useVoximplant && (
           <p>
-            Выбор номера сохраняется в настройках кампании. Локальный запуск использует симуляцию и не
-            звонит абонентам.
+            Выбор номера сохраняется в настройках кампании. Локальный запуск использует симуляцию и не звонит
+            абонентам.
           </p>
         )}
       </article>
@@ -178,8 +169,8 @@ export function DeliverySettings({
             value={c.zone}
             on={(zone) => patch({ zone })}
           />
-          <Field label="С" type="time" value={c.start} on={(start) => patch({ start })} />
-          <Field label="До" type="time" value={c.end} on={(end) => patch({ end })} />
+          <Field label="Начало рабочего дня" type="time" value={c.start} on={(start) => patch({ start })} />
+          <Field label="Конец рабочего дня" type="time" value={c.end} on={(end) => patch({ end })} />
           <Field
             label="Запланировать запуск"
             type="datetime-local"
@@ -250,8 +241,7 @@ export function DeliverySettings({
           </article>
         ) : (
           <p>
-            Настройки кампании сохраняются локально. Адрес обновления кампании на сервере пока не
-            настроен.
+            Настройки кампании сохраняются локально. Адрес обновления кампании на сервере пока не настроен.
           </p>
         ))}
     </>

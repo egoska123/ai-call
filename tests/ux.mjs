@@ -37,6 +37,7 @@ try{
  await page.fill('#name',name)
  await page.locator('.wizard nav button').nth(2).click()
  ids.push(new URL(page.url()).searchParams.get('edit'))
+ await page.locator('summary').filter({hasText:'Подключённые справочники'}).click()
  if(name==='Первая'){
  await page.getByText('Добавить источник',{exact:true}).click()
  const panel=page.getByRole('dialog')

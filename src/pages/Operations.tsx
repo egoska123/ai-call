@@ -1,5 +1,6 @@
+import {useIsMobile} from "@/hooks/use-mobile"
 import {Hangup} from "@/features/Integrations"
-import { ArrowUpRight } from "@/components/ui/icons";
+import { ArrowRight, ArrowUpRight } from "@/components/ui/icons";
 import { DisclosureSummary } from "@/components/ui/disclosure";
 import {choices,label} from '@/features/status'
 import {B,Link,Ref,Switch,useTab,useState,Panel,Empty,Info,Select} from '@/components/shared/common'
@@ -109,14 +110,27 @@ function exportJson(data:unknown){
 export function Results(){
  const d=useDB(s=>s.d),[p]=useSearchParams(),id=p.get('campaign')??sessionStorage.campaign??d.campaigns[0]?.id,[tab,set]=useTab(),[selected,select]=useState(''),[stage,filter]=useState(''),[review,check]=useState('')
  const [filters,setFilters]=useState<Record<string,string>>({})
+ const mobile=useIsMobile()
+ const [layout,view]=useState<number>()
+ const listMode=(layout??(mobile?0:1))===0
+ const [lane,pickLane]=useState('all')
+ const board=useRef<HTMLDivElement>(null)
  const [focus,highlight]=useState('')
  const c=config(d,get(d.campaigns,id))
 
- useEffect(()=>{setFilters({});filter('');check('');select('')},[id])
+ useEffect(()=>{pickLane('all');setFilters({});filter('');check('');select('')},[id])
  if(!c)return <p>Выберите кампанию, чтобы открыть её воронку и результаты.</p>
  const all=d.voice.results.filter(x=>x.campaign===id&&processing(d,get(d.calls,x.call))!=='Обрабатывается'),pending=all.filter(x=>x.next==='manager_review'),rows=tab===3?pending:tab===0?all:all.filter(x=>(!stage||x.stage===stage)&&(!review||(x.next==='manager_review')===(review==='На проверке'))&&(!filters.next||filters.next===x.next)&&(!filters.decision||filters.decision===x.decision)&&(!filters.technical||filters.technical===axes(d,get(d.calls,x.call)).technical)),r=all.find(x=>x.id===selected)
  const latest=[...new Map([...rows].sort((a,b)=>(get(d.calls,a.call).created||'').localeCompare(get(d.calls,b.call).created||'')).map(x=>[x.contact,x])).values()]
  const stages=[...c.funnel,{id:'',name:'Без этапа',color:'#a1a1aa'}]
+ const lanes=stages.map(f=>({...f,key:f.id||'none',items:latest.filter(x=>x.stage===f.id||!f.id&&!c.funnel.some(a=>a.id===x.stage))}))
+ function jump(key:string){
+   pickLane(key||'all')
+   const el=board.current
+   if(!el||listMode)return
+   const target=el.children[Math.max(0,lanes.findIndex(l=>l.key===key))]
+   el.scrollTo({left:target?target.getBoundingClientRect().left-el.getBoundingClientRect().left+el.scrollLeft:0,top:0})
+ }
  const groups=[...new Map([c,...new Set(all.map(r=>schema(d,r)))].flatMap(a=>a.schema.groups).map(g=>[g.id,g])).values()]
  const fields=[...new Map([c,...new Set(all.map(r=>schema(d,r)))].flatMap(a=>[...a.schema.fields,...a.schema.groups.flatMap(g=>g.fields)]).map(f=>[f.id,f])).values()]
  const agro=c.scenario.id==='agro'
@@ -145,7 +159,7 @@ export function Results(){
  return {issue:issue?(issueItem?.item_id||'')+issue.id:'',supplier:t.company||row.contact,reason:row.history.find(h=>h.includes('Уточнить:'))||row.errors.join(' · ')||'Сверить данные разговора',positions:String(tab===3?row.items.length:item?1:0),id:item?.item_id||row.id,contactId:row.contact,record:row.id,name:t.name,phone:t.phone,company:get(d.companies,t.company).name||"",stage:stages.find(s=>s.id===row.stage)?.name||'—',next:label(row.next)+(due?" · "+fmt(due):""),technical:label(axes(d,get(d.calls,row.call)).technical),decision:label(row.decision),group:groups.find(g=>g.id===item?.group)?.name||'',review:row.next==='manager_review'?'На проверке':'—',...Object.fromEntries(fields.map(f=>[f.id,String(values[f.id]??'')]))}
  })).sort((a,b)=>a.company.localeCompare(b.company)||a.phone.localeCompare(b.phone))
  return <div className="stack result-view"><Switch items={['Воронка','Таблица результатов','База отказов','Требуют проверки · '+pending.length]} value={tab} on={set}/>
- {tab===2?<><p>Проверка отказа не снимает ограничение на звонки.</p><Refusals id={id}/></>:tab===1||tab===3?<Grid groupBy="supplier" key={id+":"+tab} hidden={Object.keys(columns).filter(k=>!visible.includes(k))} summary={slice=><div className="line"><small>Контактов · {new Set(slice.map(a=>a.contactId)).size}　Предприятий · {new Set(slice.filter(a=>a.company).map(a=>a.supplier)).size}　Позиций · {slice.reduce((n,a)=>n+Number(a.positions),0)}</small></div>} onExportJson={slice=>{
+ {tab===2?<><p>Проверка отказа не снимает ограничение на звонки.</p><Refusals id={id}/></>:tab===1||tab===3?<Grid groupBy="supplier" key={id+":"+tab} hidden={Object.keys(columns).filter(k=>!visible.includes(k))} summary={slice=><div className="line"><small>Строк · {slice.length}　Контактов · {new Set(slice.map(a=>a.contactId)).size}　Предприятий · {new Set(slice.filter(a=>a.company).map(a=>a.supplier)).size}　Позиций · {slice.reduce((n,a)=>n+Number(a.positions),0)}</small></div>} onExportJson={slice=>{
  const ids=new Set(slice.map(a=>a.id))
  const records=new Set(slice.map(a=>a.record))
  exportJson({schema:c.schema,results:rows.filter(r=>records.has(r.id)).map(r=>({...r,items:tab===3?r.items:r.items.filter(i=>ids.has(i.item_id)),sources:tab===3?r.sources:Object.fromEntries(Object.entries(r.sources).filter(([k])=>!r.items.some(i=>!ids.has(i.item_id)&&k.startsWith(i.item_id))))}))})
@@ -153,12 +167,24 @@ export function Results(){
  {Object.entries({technical:['Технический статус','queued','dialing','ringing','answered','busy','no_answer','rejected','failed'],next:['Следующее действие','complete','retry','callback_evening','schedule_date','manager_review'],decision:['Статус отказа','active','refused_non_target','refused_do_not_call']}).map(([key,[name,...opts]])=><Select key={key} label={name} opts={choices(opts)} v={filters[key]} on={value=>setFilters({...filters,[key]:value})}/>)}
  </>}/>:<>
  {!all.length&&<article role="status" className="w-full"><h3>Пока нет результатов</h3><p>Здесь появятся контакты после обработки звонков.</p></article>}
- <div className="lanes">{stages.map(f=>{
- const group=latest.filter(x=>x.stage===f.id||!f.id&&!c.funnel.some(a=>a.id===x.stage))
- return <section key={f.id} style={{borderColor:f.color}}><b>{f.name} · {group.length}</b>{group.map(a=>{
+ <div className="line board-tools">
+ <Select required label="Этап воронки" v={lane} opts={[{id:'all',name:'Все этапы · '+latest.length},...lanes.map(f=>({id:f.key,name:f.name+' · '+f.items.length}))]} on={jump}/>
+ <Switch items={['Список','Доска']} value={listMode?0:1} on={v=>{view(v);pickLane('all');board.current?.scrollTo(0,0)}}/>
+ {!listMode&&<B variant="outline" onClick={()=>{
+ const el=board.current
+ if(el)el.scrollTo({left:el.scrollLeft+el.clientWidth>=el.scrollWidth-1?0:el.scrollLeft+Math.max(240,el.clientWidth-240),behavior:'smooth'})
+ }}>Дальше <ArrowRight/></B>}
+ </div>
+ <div ref={board} className={listMode?"lane-list":"lanes"}>{lanes.filter(f=>!listMode||(lane==='all'&&f.items.length>0)||lane===f.key).map(f=>
+ <section key={f.key} style={{borderColor:f.color}}>
+ <h3><span>{f.name}</span><b>{f.items.length}</b></h3>
+ {!f.items.length&&<small>Нет контактов</small>}
+ {f.items.map(a=>{
  const t=contact(d,a.contact),q=d.voice.queue.find(q=>q.contact===t.id&&q.campaign===id)
- return <article key={a.id}><button className="ref text-left" onClick={()=>select(a.id)}>{t.name}</button><small>{t.phone}</small><p>{get(d.calls,a.call).status}</p>{[a.values,...a.items.map(i=>i.values)].map((values,j)=><p key={j}>{fields.filter(f=>values[f.id]!=null).map(f=>f.name+' · '+values[f.id]).join(', ')}</p>)}<b>{label(a.next)}</b>{q&&fmt(q.due)}</article>
- })}</section>})}</div></>}
+ return <button className="lane-contact" key={a.id} onClick={()=>select(a.id)}>
+ <b>{t.name}</b><small>{t.phone}</small><span>{label(a.next)}{q&&' · '+fmt(q.due)}</span>
+ </button>
+ })}</section>)}</div></>}
  {r&&<Panel side title={contact(d,r.contact).name} close={()=>{highlight('');select('')}}><Link className="ref" target="_blank" rel="noopener" to={link(r.call)}>Открыть разговор и источники <ArrowUpRight className="inline-icon" size={16}/></Link><Info data={{Соединение:label(axes(d,get(d.calls,r.call)).technical),Этап:schema(d,r).funnel.find(f=>f.id===r.stage)?.name||"—",Далее:label(r.next),Отказ:label(r.decision)}}/><RecordDetails key={r.id} focus={focus} r={r} editable/><h3>История звонков</h3>{d.calls.filter(a=>a.campaign===id&&a.contact===r.contact).map(a=><Ref k="calls" key={a.id} id={a.id} label={fmt(a.created)+' · '+a.status}/>)}</Panel>}</div>
 }
 function axes(d:DB,a:Row){
@@ -168,10 +194,14 @@ function axes(d:DB,a:Row){
  return {technical,business:c?.funnel.find(f=>f.id===a.business)?.name||'—',next:a.next||'complete',decision:a.decision||'active'}
 }
 export function Journal(){
+ const mobile=useIsMobile()
  const d=useDB(s=>s.d),id=useCampaign(),[f,put]=useState<Row>({id:''})
  const rows=d.calls.filter(a=>!id||a.campaign===id).map((a):Row=>({...a,...axes(d,a),name:contact(d,a.contact).name,phone:contact(d,a.contact).phone}))
  const options:Record<string,[string,(Row|string)[]]>={agent:['Агент',d.agents],contact:['Контакт',d.contacts],technical:['Технический статус',['queued','dialing','ringing','answered','busy','no_answer','rejected','failed']],business:['Этап',[...new Set(rows.map(r=>r.business))]],decision:['Отказ',['active','refused_non_target','refused_do_not_call']]}
- return <Grid filterCount={Object.values(f).filter(Boolean).length} resetFilters={()=>put({id:''})} emptyHint="Звонков пока нет. Выберите другую кампанию или проверьте очередь." rows={rows.filter(a=>(!f.from||a.created>=f.from)&&(!f.to||a.created.slice(0,10)<=f.to)&&Object.keys(options).every(k=>!f[k]||f[k]===a[k]))} tools={<>{['from','to'].map((k,i)=><Field key={k} type="date" label={i?'По':'С'} value={f[k]} on={v=>put({...f,[k]:v})}/>)}{Object.entries(options).map(([k,[label,opts]])=><Select key={k} label={label} opts={['decision','technical'].includes(k)?choices(opts as string[]):opts} v={f[k]} on={v=>put({...f,[k]:v})}/>)}</>} cols={{Дата:[a=><Link className="ref" to={link(a.id)}>{fmt(a.created)}</Link>,a=>a.created],Контакт:'name',Обработка:[a=>processing(d,a),a=>processing(d,a)],Телефон:'phone',Кампания:[a=><Ref k="campaigns" id={a.campaign}/>,a=>get(d.campaigns,a.campaign).name],Агент:[a=><Avatar agent={version(d,a.version)?.agent||get(d.agents,a.agent)}/>,a=>get(d.agents,a.agent).name],Длительность:[a=>duration(+a.duration),a=>+a.duration],Соединение:[a=>label(a.technical),a=>label(a.technical)],Этап:'business',Далее:[a=>label(a.next),a=>label(a.next)],Отказ:[a=>label(a.decision),a=>label(a.decision)]}}/>
+ const dateCol:Cols={Дата:[a=><Link className="ref" to={link(a.id)}>{fmt(a.created)}</Link>,a=>a.created]}
+ const statusCol:Cols={Соединение:[a=><span className={a.technical==='failed'?'err':''}>{label(a.technical)}</span>,a=>label(a.technical)]}
+ const contactCol:Cols={Контакт:[a=><div><Link className="ref" to={link(a.id)}>{a.name}</Link><small className="fold-note">{fmt(a.created)} · {duration(+a.duration)}</small>{['Ошибка','Требуется проверка'].includes(processing(d,a))&&<small className="attention">{processing(d,a)}</small>}</div>,a=>a.name]}
+ return <Grid hidden={['Обработка','Телефон','Кампания','Агент','Этап','Отказ']} filterCount={Object.values(f).filter(Boolean).length} resetFilters={()=>put({id:''})} emptyHint="Звонков пока нет. Выберите другую кампанию или проверьте очередь." rows={rows.filter(a=>(!f.from||a.created>=f.from)&&(!f.to||a.created.slice(0,10)<=f.to)&&Object.keys(options).every(k=>!f[k]||f[k]===a[k]))} tools={<>{['from','to'].map((k,i)=><Field key={k} type="date" label={i?'По':'С'} value={f[k]} on={v=>put({...f,[k]:v})}/>)}{Object.entries(options).map(([k,[label,opts]])=><Select key={k} label={label} opts={['decision','technical'].includes(k)?choices(opts as string[]):opts} v={f[k]} on={v=>put({...f,[k]:v})}/>)}</>} cols={{...(mobile?{...contactCol,...statusCol,...dateCol}:{...dateCol,...contactCol,...statusCol}),Обработка:[a=>processing(d,a),a=>processing(d,a)],Телефон:'phone',Кампания:[a=><Ref k="campaigns" id={a.campaign}/>,a=>get(d.campaigns,a.campaign).name],Агент:[a=><Avatar agent={version(d,a.version)?.agent||get(d.agents,a.agent)}/>,a=>get(d.agents,a.agent).name],Длительность:[a=>duration(+a.duration),a=>+a.duration],Этап:'business',Далее:[a=>label(a.next),a=>label(a.next)],Отказ:[a=>label(a.decision),a=>label(a.decision)]}}/>
 }
 export function Call(){
  const d=useDB(s=>s.d),{id=''}=useParams(),a=get(d.calls,id),x=d.voice.attempts[id],v=version(d,a.version),r=d.voice.results.find(y=>y.call===id),q=d.voice.queue.find(q=>q.previous===id),ax=axes(d,a)
