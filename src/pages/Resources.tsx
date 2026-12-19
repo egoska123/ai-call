@@ -1,3 +1,5 @@
+import {DropdownMenu} from "radix-ui"
+import {AudioLines,SlidersHorizontal,Ellipsis,Archive,ClipboardList,PhoneCall} from "@/components/ui/icons"
 import { DisclosureSummary } from "@/components/ui/disclosure";
 import type {RepeatableGroup,ItemMapping} from '@/entities/voice'
 import {ResponseExample} from '@/features/ResponseExample'
@@ -19,13 +21,25 @@ export function Agents(){
  const [r,put]=useState<Row>(()=>id&&id!=='new'?get(d.agents,id):{id:uid(),name:'',voice:'Анна',lang:'ru-RU',speed:'1',status:'Готов',intro:'Добрый день! Удобно говорить?'})
  const campaigns=(a:Row)=>d.campaigns.filter(x=>x.agent===a.id&&active(x))
  const calls=(a:Row)=>d.calls.filter(x=>x.agent===a.id&&!x.live)
- const actions=(a:Row)=><div className="row"><Secondary on={()=>nav('/agents/'+a.id+'?test')}>Тестировать</Secondary><Secondary on={()=>nav('/agents/'+a.id)}>Настроить</Secondary><details><DisclosureSummary>Ещё</DisclosureSummary><div className="stack"><button onClick={()=>save('agents',{...a,id:uid(),name:a.name+' копия',created:date()})}>Дублировать</button><button onClick={()=>save('agents',{id:a.id,archived:'1'})}>Архивировать</button></div></details></div>
+ const actions=(a:Row)=><div className="agent-buttons">
+   <B variant="secondary" onClick={()=>nav('/agents/'+a.id+'?test')}><AudioLines/>Тестировать</B>
+   <B variant="outline" onClick={()=>nav('/agents/'+a.id)}><SlidersHorizontal/>Настроить</B>
+   <DropdownMenu.Root>
+     <DropdownMenu.Trigger asChild><B size="icon" variant="outline" aria-label={'Ещё действия для '+a.name}><Ellipsis/></B></DropdownMenu.Trigger>
+     <DropdownMenu.Portal>
+       <DropdownMenu.Content className="agent-menu" align="end" sideOffset={6} collisionPadding={10}>
+         <DropdownMenu.Item onSelect={()=>save('agents',{...a,id:uid(),name:a.name+' копия',created:date()})}><ClipboardList size={17}/>Дублировать</DropdownMenu.Item>
+         <DropdownMenu.Item onSelect={()=>save('agents',{id:a.id,archived:'1'})}><Archive size={17}/>Архивировать</DropdownMenu.Item>
+       </DropdownMenu.Content>
+     </DropdownMenu.Portal>
+   </DropdownMenu.Root>
+ </div>
  const rows=d.agents.filter(a=>active(a)&&a.name.toLowerCase().includes(q.toLowerCase()))
  if(!id)return <><PageActions><Input placeholder="Поиск по имени" className="max-w-64" value={q} onChange={e=>input(e.target.value)}/><B asChild><Link to="new">Создать агента</Link></B></PageActions>
  <div className="cards agents">{rows.map(a=><article key={a.id}>
- <div className="line"><div className="agent-name"><Avatar agent={a}/><small>{a.role||a.goal||"Роль не задана"}</small></div><StatusBadge value={a.status}/></div>
+ <div className="agent-head"><div className="agent-name"><Avatar agent={a}/><small>{a.role||a.goal||"Роль не задана"}</small></div><StatusBadge value={a.status}/></div>
 
- <div className="agent-stats">{[['Кампании',campaigns(a).length],['Звонки',calls(a).length]].map(([key,value])=><div key={key}><small>{key}</small><b>{value||0}</b></div>)}</div>
+ <div className="agent-stats">{[['Кампании',campaigns(a).length],['Звонки',calls(a).length]].map(([key,value])=><div key={key}><small>{key==="Кампании"?<ClipboardList size={16}/>:<PhoneCall size={16}/>}{key}</small><b>{value||0}</b></div>)}</div>
  {actions(a)}</article>)}</div>{!rows.length&&<p>Агенты не найдены</p>}</>
  if(!r.id)return <Empty/>
  const dirty=id==='new'||JSON.stringify(r)!==JSON.stringify(get(d.agents,id))
