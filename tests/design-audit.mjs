@@ -39,10 +39,22 @@ try {
   await p.getByRole("heading", { name: "Подсолнечник 2026" }).waitFor();
   assert(await button("Начать разговор").isDisabled());
   await go("results?campaign=k0");
-  const header = p.locator(".lanes h3").first();
-  const top = (await header.boundingBox()).y;
-  await p.locator(".lanes").evaluate((el) => (el.scrollTop = 210));
-  assert(Math.abs((await header.boundingBox()).y - top) < 5);
+  async function checkLaneScroll() {
+    const lane = p.locator(".lanes section").filter({ has: p.locator(".lane-contact:nth-child(10)") }).first();
+    const items = lane.locator(".lane-items");
+    await items.scrollIntoViewIfNeeded();
+    const header = lane.locator("h3");
+    const top = (await header.boundingBox()).y;
+    await items.evaluate(el => { el.scrollTop = el.scrollHeight });
+    assert(await items.evaluate(el => el.scrollTop > 0));
+    assert(Math.abs((await header.boundingBox()).y - top) < 1);
+    const last = await lane.locator(".lane-contact").last().boundingBox();
+    const bounds = await lane.boundingBox();
+    assert(last.y + last.height <= bounds.y + bounds.height - 5);
+    assert(last.y >= top + (await header.boundingBox()).height);
+    assert(await p.locator(".lanes").evaluate(el => el.scrollHeight <= el.clientHeight + 1));
+  }
+  await checkLaneScroll();
   for (const width of [390, 320]) {
     await p.setViewportSize({ width, height: 844 });
     await go("campaigns");
@@ -63,6 +75,7 @@ try {
     assert.equal(await p.locator(".lane-list section").count(), 1);
     await p.getByRole("tab", { name: "Доска" }).click();
     await p.locator(".lanes").waitFor();
+    await checkLaneScroll();
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   assert.deepEqual(errors, []);

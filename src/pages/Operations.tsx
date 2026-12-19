@@ -176,15 +176,16 @@ export function Results(){
  }}>Дальше <ArrowRight/></B>}
  </div>
  <div ref={board} className={listMode?"lane-list":"lanes"}>{lanes.filter(f=>!listMode||(lane==='all'&&f.items.length>0)||lane===f.key).map(f=>
- <section key={f.key} style={{borderColor:f.color}}>
+ <section key={f.key} style={{borderTopColor:f.color}}>
  <h3><span>{f.name}</span><b>{f.items.length}</b></h3>
+ <div className="lane-items">
  {!f.items.length&&<small>Нет контактов</small>}
  {f.items.map(a=>{
  const t=contact(d,a.contact),q=d.voice.queue.find(q=>q.contact===t.id&&q.campaign===id)
  return <button className="lane-contact" key={a.id} onClick={()=>select(a.id)}>
  <b>{t.name}</b><small>{t.phone}</small><span>{label(a.next)}{q&&' · '+fmt(q.due)}</span>
  </button>
- })}</section>)}</div></>}
+ })}</div></section>)}</div></>}
  {r&&<Panel side title={contact(d,r.contact).name} close={()=>{highlight('');select('')}}><Link className="ref" target="_blank" rel="noopener" to={link(r.call)}>Открыть разговор и источники <ArrowUpRight className="inline-icon" size={16}/></Link><Info data={{Соединение:label(axes(d,get(d.calls,r.call)).technical),Этап:schema(d,r).funnel.find(f=>f.id===r.stage)?.name||"—",Далее:label(r.next),Отказ:label(r.decision)}}/><RecordDetails key={r.id} focus={focus} r={r} editable/><h3>История звонков</h3>{d.calls.filter(a=>a.campaign===id&&a.contact===r.contact).map(a=><Ref k="calls" key={a.id} id={a.id} label={fmt(a.created)+' · '+a.status}/>)}</Panel>}</div>
 }
 function axes(d:DB,a:Row){
