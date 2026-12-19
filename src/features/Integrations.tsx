@@ -346,7 +346,7 @@ export function Integrations() {
           {loading
             ? "Проверяем доступ к API…"
             : error ||
-              (issue ? "Проверка Voximplant · " + issue : "API доступен. Настройки применяются на сервере.")}
+              (issue ? "Проверка Voximplant " + issue : "API доступен. Настройки применяются на сервере.")}
         </p>
         <B
           variant="outline"
@@ -393,7 +393,7 @@ export function Integrations() {
             <Check />
             АТС подключена
           </div>
-          {!issue && <p>{phones.length ? phones.join(" · ") : "Нет доступных исходящих номеров."}</p>}
+          {!issue && <p>{phones.length ? phones.join(" ") : "Нет доступных исходящих номеров."}</p>}
         </article>
       )}
       {online && (

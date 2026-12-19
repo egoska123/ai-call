@@ -88,7 +88,7 @@ try {
     await choose(p.getByLabel("Шаг настройки"), 4);
     await p.locator(".stage-editor").first().waitFor();
     await go("telephony?tab=1");
-    await p.locator(".fold-note").filter({ hasText: "Перезвон ·" }).first().waitFor();
+    await p.locator(".fold-note").filter({ hasText: "Перезвон " }).first().waitFor();
     await go("calls");
     assert.deepEqual((await p.locator("th").allTextContents()).slice(0, 2), ["Контакт", "Соединение"]);
     await go("results?campaign=k0");

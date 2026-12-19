@@ -44,13 +44,13 @@ for(let i=0;i<8;i++){
  await reply.press('Enter')
  if(!await reply.isVisible())break
 }
-await p.getByText(/Итог · Будет продавать позже · Проверить вручную/).waitFor()
+await p.getByText(/Итог Будет продавать позже Проверить вручную/).waitFor()
 await go('/campaigns/new?edit=k0&step=4')
 await field('Тест намерения').fill('Нецелевой, не звоните')
 for(const status of ['busy','no_answer']){
  await choose(field('Исход тестового звонка'), status==='busy'?'Занято':'Нет ответа')
- await p.getByText('Повторить попытку · Нет отказа').waitFor()
- await p.getByText('Этап · Без этапа').waitFor()
+ await p.getByText('Повторить попытку Нет отказа').waitFor()
+ await p.getByText('Этап Без этапа').waitFor()
 }
 await go('/results?campaign=k0&tab=1')
 await p.locator('.filter-toggle').click()

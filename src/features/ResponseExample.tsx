@@ -23,7 +23,7 @@ export function ResponseExample({raw,on}:{raw:string,on:(response:string)=>void}
    on(JSON.stringify({...example,[key]:parsed}));setName('');setValue('')
  }}>{Object.hasOwn(example,key)?'Обновить значение':'Добавить значение'}</Secondary>
  {Object.entries(example).map(([k,v])=><div className="line" key={k}>
- <span>{k} · {Array.isArray(v)?v.join(', '):typeof v==='object'&&v?'Вложенные поля':String(v)}</span>
+ <span>{k} {Array.isArray(v)?v.join(', '):typeof v==='object'&&v?'Вложенные поля':String(v)}</span>
  <Secondary on={()=>{const copy={...example};delete copy[k];on(JSON.stringify(copy))}}>Удалить значение</Secondary>
  </div>)}
  </article>

@@ -46,7 +46,7 @@ export function waitReason(d:DB,q:QueueItem){
  if(q.type==='Перезвон'&&(q.due.slice(11,16)<c.start||q.due.slice(11,16)>c.end))return 'Согласуйте время в рабочем окне'
  if(q.due>zoned(c.zone))return 'Назначено'
  const hour=zoned(c.zone).slice(11)
- if(hour<c.start||hour>c.end)return 'Вне рабочего окна · '+c.start+'–'+c.end+' · '+c.zone
+ if(hour<c.start||hour>c.end)return 'Вне рабочего окна '+c.start+'–'+c.end+' '+c.zone
  const live=d.calls.filter(x=>x.live)
  if(live.some(x=>get(d.contacts,x.contact).phone===t.phone))return 'Контакт занят'
  if(live.filter(x=>x.campaign===r.id).length>=c.parallel)return 'Лимит кампании'
@@ -88,13 +88,13 @@ export function finish(d:DB,r:Row){
  if(result.next==='retry'||result.next==='schedule_date'||result.next==='callback_evening'){
  const type=result.next==='retry'?'Повтор':'Перезвон'
  if(!v.queue.some(q=>q.previous===r.id))v.queue.push({id:uid(),campaign:r.campaign,contact:t.id,attempt:x.attempt+1,type,due,previous:r.id,reason:x.intent||x.technical})
- notify(d,type+' · '+t.name+' · '+due,'/campaigns/'+r.campaign+'?tab=2')
+ notify(d,type+' '+t.name+' '+due,'/campaigns/'+r.campaign+'?tab=2')
  }
  if(x.technical==='answered'&&(result.decision!=='active'||/не интересно|отказываюсь|не устраивает/i.test(x.intent)||x.path.some(p=>c.scenario.nodes.find(n=>n.id===p.node)?.type==='Отказ'))){
  if(!v.refusals.some(f=>f.call===r.id))v.refusals.unshift({id:uid(),campaign:r.campaign,contact:t.id,call:r.id,phone:normalize(t.phone),decision:result.decision,reason:result.decision==='active'?'Уточнить отказ':result.decision==='refused_non_target'?'Нецелевой':'Запрет звонков',quote:x.intent})
  v.queue=v.queue.filter(q=>!blocked(d,get(d.contacts,q.contact),q.campaign))
  }
- if(result.next==='manager_review')notify(d,(errors.join(', ')||'Проверка')+' · '+t.name,'/calls/'+r.id)
+ if(result.next==='manager_review')notify(d,(errors.join(', ')||'Проверка')+' '+t.name,'/calls/'+r.id)
  if(x.technical==='answered'&&!v.results.some(y=>y.call===r.id))v.results.unshift({id:uid(),campaign:r.campaign,contact:t.id,call:r.id,...result,...structuredClone({values:x.values,items:x.items,sources:x.sources}),history:[],errors})
  x.post=errors.includes('Ошибка API')?'error':'done'
  Object.assign(r,{next:result.next,decision:result.decision,business:result.stage},{live:'',attention:'',updated:date(),cost:String(Math.ceil(+r.duration/12)),status:x.technical==='busy'?outcomes[5]:x.technical!=='answered'?outcomes[4]:result.decision!=='active'?outcomes[3]:result.next==='schedule_date'?outcomes[2]:result.next==='manager_review'?outcomes[8]:outcomes[0]})

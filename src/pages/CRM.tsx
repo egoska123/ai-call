@@ -64,7 +64,7 @@ function Edit({ kind, r, close }: { kind: Kind; r: Row; close: () => void }) {
     due: Fields = { due: ["Срок", "date"] };
   const calls = d.calls
     .filter((x) => x.company === co && ended(x))
-    .map((c) => ({ ...c, name: fmt(c.created) + " · " + c.status }));
+    .map((c) => ({ ...c, name: fmt(c.created) + " " + c.status }));
   const links: Fields = { call: ["Исходный звонок", calls, true] };
   const fields: Record<Kind, Fields> = {
     companies: {
@@ -352,7 +352,7 @@ export function CRM({ kind, company }: { kind: Kind; company?: string }) {
             {states.map((s) => (
               <section key={s}>
                 <h3>
-                  {s} · {rows.filter((r) => r.status === s).length}
+                  {s} {rows.filter((r) => r.status === s).length}
                 </h3>
                 {rows
                   .filter((r) => r.status === s)
@@ -363,7 +363,7 @@ export function CRM({ kind, company }: { kind: Kind; company?: string }) {
                       </button>
                       <Ref k="companies" id={r.company} />
                       <p>
-                        {r.owner} · {fmt(r.due)}
+                        {r.owner} {fmt(r.due)}
                       </p>
                       <Select
                         label="Статус"
@@ -484,7 +484,7 @@ export function Company() {
     ...calls.map((c) => ({
       id: c.id,
       created: c.created,
-      name: "Звонок · " + c.status,
+      name: "Звонок " + c.status,
       url: "/calls/" + c.id,
     })),
     ...(["tasks", "opportunities", "history"] as const).flatMap((k) =>
@@ -501,7 +501,7 @@ export function Company() {
   return (
     <>
       <PageActions
-        desc={["ИНН " + r.inn, r.region, r.kind, r.status, r.owner].join(" · ")}
+        desc={["ИНН " + r.inn, r.region, r.kind, r.status, r.owner].join(" ")}
       >
         <B variant="outline" onClick={() => show(true)}>
           <Pencil />
@@ -588,7 +588,7 @@ export function Company() {
             .filter((c) => +c.stage >= 4 && !c.reason)
             .map((c) => (
               <div className="line info" key={c.id}>
-                {c.product} · {c.volume} т · {c.price} ₽/т
+                {c.product} {c.volume} т {c.price} ₽/т
                 <Ref k="calls" id={c.id} label={fmt(c.created)} />
               </div>
             ))}

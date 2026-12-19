@@ -31,7 +31,7 @@ export function ApiTest({row,report}:{row:Row,report:(message:string)=>void}){
  locked.current=false
  wait(false)
  const status=result.status
- const text=status===409?'Конфликт 409 · вариант недоступен':status===408?'Превышено время ожидания':data===undefined?'Неверный формат ответа':status===422&&write&&!receipt?'Запись не подтверждена · нет ID операции':status<200||status>=300?'Ошибка '+status:write?'Демо · запись подтверждена · '+receipt+(choice?' · '+choice:''):'Демо · получен ответ'
+ const text=status===409?'Конфликт 409 вариант недоступен':status===408?'Превышено время ожидания':data===undefined?'Неверный формат ответа':status===422&&write&&!receipt?'Запись не подтверждена нет ID операции':status<200||status>=300?'Ошибка '+status:write?'Демо запись подтверждена '+receipt+(choice?' '+choice:''):'Демо получен ответ'
  setConflict(status===409||retry&&status>=400)
  finish(write&&!!receipt&&status>=200&&status<300)
  show(text)
@@ -39,9 +39,9 @@ export function ApiTest({row,report}:{row:Row,report:(message:string)=>void}){
  },Math.min(Math.max(100,result.ms),Number(row.timeout)||3000,3000))
  }
  return <>
- <p>Локальный тест · {row.mode||'Чтение'}. Запросы во внешнюю систему не отправляются.</p>
+ <p>Локальный тест {row.mode||'Чтение'}. Запросы во внешнюю систему не отправляются.</p>
  <article><b>Данные запроса</b><pre>{JSON.stringify(payload,null,2)}</pre></article>
- {write&&<details><DisclosureSummary>Параметры подтверждения</DisclosureSummary>Ожидается поле operation_id в примере ответа. Ключ повтора · {key}</details>}
+ {write&&<details><DisclosureSummary>Параметры подтверждения</DisclosureSummary>Ожидается поле operation_id в примере ответа. Ключ повтора {key}</details>}
  {conflict&&write&&!busy&&<article><h3>Согласовать замену</h3>
  {options.length?<><p>Варианты из демонстрационного ответа.</p>
  <Field label="Новый вариант" options={options} value={choice} on={v=>{choose(v);approve(false)}}/>

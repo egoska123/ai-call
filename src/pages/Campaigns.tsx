@@ -61,7 +61,7 @@ function Actions({ r }: { r: Row }) {
     nav = useNavigate();
   const running = r.status === "Активна";
   const stop = (status: string) => {
-    if (confirm(status + " · подтвердить?")) {
+    if (confirm(status + " подтвердить?")) {
       save("campaigns", { id: r.id, status });
       set(false);
     }
@@ -94,7 +94,7 @@ function Actions({ r }: { r: Row }) {
               save("campaigns", {
                 ...r,
                 id: uid(),
-                name: r.name + " · копия",
+                name: r.name + " копия",
                 status: "Черновик",
                 created: day(),
               });
@@ -295,7 +295,7 @@ export function Wizard() {
         desc={
           "Шаг " +
           (step + 1) +
-          " из 5 · " +
+          " из 5 " +
           [
             "Основная информация",
             "Аудитория",
@@ -391,8 +391,8 @@ export function Wizard() {
                 Цель: r.goal,
                 Аудитория: contacts.length,
                 Оператор: a.name,
-                Сценарий: r.scenario + " · " + r.questions,
-                Расписание: r.launch + " · " + r.start + " – " + r.end,
+                Сценарий: r.scenario + " " + r.questions,
+                Расписание: r.launch + " " + r.start + " – " + r.end,
                 Линии: r.parallel,
                 Бюджет: r.budget + " ₽",
               }}
@@ -402,8 +402,8 @@ export function Wizard() {
             </B>
             {test && (
               <div className="bubble">
-                {a.name} · {JSON.parse(a.scenario || "[]")[0]?.instruction}
-                <p>Контакт · Да, слушаю. Готовы обсудить условия.</p>
+                {a.name} {JSON.parse(a.scenario || "[]")[0]?.instruction}
+                <p>Контакт Да, слушаю. Готовы обсудить условия.</p>
               </div>
             )}
             <B
@@ -453,7 +453,7 @@ export function Campaign() {
   const calls = d.calls.filter((c) => c.campaign === id && ended(c));
   return (
     <>
-      <PageActions desc={r.status + " · " + r.goal}>
+      <PageActions desc={r.status + " " + r.goal}>
         <Actions r={r} />
       </PageActions>
       <Switch

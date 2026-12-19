@@ -142,7 +142,7 @@ export function DeliverySettings({
                 : remote.error
                   ? "Номера Voximplant недоступны. " + remote.error
                   : remote.numbers.length
-                    ? "Доступно номеров Voximplant · " + remote.numbers.length
+                    ? "Доступно номеров Voximplant " + remote.numbers.length
                     : "В Voximplant нет доступных номеров."}
             </p>
           )}
@@ -203,7 +203,7 @@ export function DeliverySettings({
           />
         </div>
         <p>
-          Линий в симуляции · {profile.lines}. Первая попытка не входит в число повторов. Для тишины
+          Линий в симуляции {profile.lines}. Первая попытка не входит в число повторов. Для тишины
           рекомендуем 7–10 секунд.
         </p>
         <Field

@@ -152,7 +152,7 @@ export function VoiceTest({
     <article className="voice-test">
       <div className="line">
         <h2>Разговор через микрофон</h2>
-        <span>ElevenLabs · WebRTC</span>
+        <span>ElevenLabs WebRTC</span>
       </div>
       {!active && (
         <>
@@ -243,7 +243,7 @@ export function VoiceTest({
       {phase === "ended" && (
         <p role="status">Разговор завершён. Запись и результаты обработки зависят от настроек сервера.</p>
       )}
-      {conversation && <small>ID разговора · {conversation}</small>}
+      {conversation && <small>ID разговора {conversation}</small>}
       {(phase === "live" || lines.length > 0) && (
         <div className="voice-log stack" role="log" ref={log} aria-label="Реплики разговора">
           {!lines.length && <p>Здесь появятся реплики разговора.</p>}

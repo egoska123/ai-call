@@ -338,21 +338,21 @@ function Insights({ rows, small = false }: { rows: Row[]; small?: boolean }) {
       return (
         <div className="stack info" key={i}>
           <h3>
-            {x.name} · {get(d.companies, c.company).region}
+            {x.name} {get(d.companies, c.company).region}
           </h3>
           <span>
             {c.reason
               ? c.reason +
-                " · " +
+                " " +
                 rows.filter((r) => r.reason === c.reason).length +
                 " звонков"
-              : c.product + " · " + c.volume + " т"}
+              : c.product + " " + c.volume + " т"}
           </span>
           <p>
             {c.reason
               ? tips[reasons.indexOf(c.reason)]
               : "Уточните сроки отгрузки"}{" "}
-            · {fmt(c.created)}
+            {fmt(c.created)}
           </p>
           <Ref
             k="calls"
@@ -385,7 +385,7 @@ export function Dashboard() {
     ...arr.slice(0, 8).map((c) => ({
       created: c.created,
       url: "/calls/" + c.id,
-      name: get(d.companies, c.company).name + " · " + c.status,
+      name: get(d.companies, c.company).name + " " + c.status,
     })),
     ...d.notifications,
     ...d.history
@@ -488,7 +488,7 @@ function Analysis({ arr, old, tab }: { arr: Row[]; old: Row[]; tab: number }) {
           Дозвон: "reach",
           Длительность: "time",
           Отказы: "refused",
-          [stages[step] + " · переход"]: "step",
+          [stages[step] + " переход"]: "step",
         }}
       />
     );
@@ -498,7 +498,7 @@ function Analysis({ arr, old, tab }: { arr: Row[]; old: Row[]; tab: number }) {
       <>
         <article>
           <h2>
-            Причины отказов · {refused.length} из {arr.length} (
+            Причины отказов {refused.length} из {arr.length} (
             {pct(refused.length, arr.length)})
           </h2>
           <Grid
@@ -533,7 +533,7 @@ function Analysis({ arr, old, tab }: { arr: Row[]; old: Row[]; tab: number }) {
             }}
           />
           <p>
-            Новые причины ·{" "}
+            Новые причины {" "}
             {reasons
               .filter(
                 (s) =>
@@ -696,11 +696,11 @@ function Analysis({ arr, old, tab }: { arr: Row[]; old: Row[]; tab: number }) {
         </article>
         <article>
           <h2>
-            {stages[step]} · {matches.length}
+            {stages[step]} {matches.length}
           </h2>
           {funnel[step].phrase}
           <p>
-            AI ·{" "}
+            AI {" "}
             {matches[0]?.reason
               ? tips[reasons.indexOf(matches[0].reason)]
               : "Сократите вопрос и проверьте удобство разговора"}
@@ -726,7 +726,7 @@ function Analysis({ arr, old, tab }: { arr: Row[]; old: Row[]; tab: number }) {
       <>
         <article>
           <h2>
-            Предложения · {opp.length} · {sum(opp, "volume")} т
+            Предложения {opp.length} {sum(opp, "volume")} т
           </h2>
           <p>
             Только данные этой выборки обзвона. Оценка всего рынка недоступна.
@@ -755,7 +755,7 @@ function Analysis({ arr, old, tab }: { arr: Row[]; old: Row[]; tab: number }) {
           />
         </article>
         <p>
-          Заинтересованы · {arr.filter((c) => c.status === outcomes[1]).length}{" "}
+          Заинтересованы {arr.filter((c) => c.status === outcomes[1]).length}{" "}
           против {old.filter((c) => c.status === outcomes[1]).length} ранее
         </p>
         <Info
@@ -788,7 +788,7 @@ function Analysis({ arr, old, tab }: { arr: Row[]; old: Row[]; tab: number }) {
             return [
               x,
               a.length +
-                " звонков · " +
+                " звонков " +
                 pct(a.filter(success).length, a.length) +
                 " успешных",
             ];
@@ -856,7 +856,7 @@ export function Analytics({ campaign }: { campaign?: string }) {
         on={campaign ? change : select}
       />
       <p>
-        {fmt(day(1 - n))} — {fmt(day())} · {arr.filter(ended).length}{" "}
+        {fmt(day(1 - n))} — {fmt(day())} {arr.filter(ended).length}{" "}
         завершённых звонков
       </p>
       {!i && (

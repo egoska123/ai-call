@@ -184,7 +184,7 @@ function Dialogues({ c }: { c: Row }) {
         <h2>Транскрипция</h2>
         {!c.live && (
           <>
-            <p>Демоплеер · без звука</p>
+            <p>Демоплеер без звука</p>
             <div className="row">
               <B
                 disabled={!+c.duration}
@@ -234,7 +234,7 @@ function Dialogues({ c }: { c: Row }) {
                 }
               >
                 <p>
-                  {m.speaker} · {duration(+m.time)}
+                  {m.speaker} {duration(+m.time)}
                 </p>
                 {m.text}
               </button>
@@ -303,7 +303,7 @@ export function Call() {
   return (
     <>
       <PageActions
-        desc={fmt(c.created) + " · " + duration(+c.duration) + " · " + c.status}
+        desc={fmt(c.created) + " " + duration(+c.duration) + " " + c.status}
       >
         <Create kind="tasks" initial={initial} label="Создать задачу" />
         <Create
@@ -322,7 +322,7 @@ export function Call() {
                 Кампания: <Ref k="campaigns" id={c.campaign} />,
                 Оператор: (
                   <Link to={"/agents/" + c.agent + "?tab=3"}>
-                    {get(d.agents, c.agent).name} · Сценарий v{c.version}
+                    {get(d.agents, c.agent).name} Сценарий v{c.version}
                   </Link>
                 ),
               }}
@@ -331,12 +331,12 @@ export function Call() {
           <article>
             <h2>AI-резюме</h2>
             <p>
-              {c.status} · {stages[+c.stage]}
+              {c.status} {stages[+c.stage]}
             </p>
             <Info
               data={{
                 Потребности:
-                  +c.stage >= 4 ? "Продажа · " + c.product : "Не уточнены",
+                  +c.stage >= 4 ? "Продажа " + c.product : "Не уточнены",
                 Договорённости:
                   +c.stage >= 5
                     ? "Отправить условия"
@@ -467,7 +467,7 @@ export function Live({ campaign }: { campaign?: string }) {
   const connecting = rows.filter((r) => !+r.stage).length;
   return (
     <>
-      <PageActions desc="Мониторинг AI-операторов · симуляция">
+      <PageActions desc="Мониторинг AI-операторов симуляция">
         <Switch items={["Карточки", "Таблица"]} value={view} on={mode} />
         <B variant="outline" onClick={toggle}>
           {sim ? <Pause /> : <Play />}
@@ -533,11 +533,11 @@ export function Live({ campaign }: { campaign?: string }) {
                 onClick={() => open(r.id)}
               >
                 <p>
-                  {get(d.contacts, r.contact).name} ·{" "}
+                  {get(d.contacts, r.contact).name} {" "}
                   {get(d.companies, r.company).region}
                 </p>
                 <span>
-                  {get(d.campaigns, r.campaign).name} ·{" "}
+                  {get(d.campaigns, r.campaign).name} {" "}
                   {get(d.agents, r.agent).name}
                 </span>
                 <span>
@@ -547,12 +547,12 @@ export function Live({ campaign }: { campaign?: string }) {
                   .slice(-2)
                   .map((m) => (
                     <span key={m.id}>
-                      {m.speaker} · {m.text}
+                      {m.speaker} {m.text}
                     </span>
                   ))}
                 {+r.stage >= 3 && (
                   <b>
-                    {r.product} · {r.volume} т
+                    {r.product} {r.volume} т
                   </b>
                 )}
                 <b className="err">{r.attention}</b>
@@ -574,17 +574,17 @@ export function Live({ campaign }: { campaign?: string }) {
             <>
               <Ref k="companies" id={c.company} />
               <p>
-                {c.status} · {duration(+c.duration)} · {stages[+c.stage]}
+                {c.status} {duration(+c.duration)} {stages[+c.stage]}
               </p>
               {controls(c)}
-              {listen === c.id && <p>Мониторинг реплик · демо без звука</p>}
+              {listen === c.id && <p>Мониторинг реплик демо без звука</p>}
               <Dialogues c={c} />
             </>
           ) : (
             <Ref
               k="calls"
               id={c.id}
-              label="Звонок завершён · открыть результат"
+              label="Звонок завершён открыть результат"
             />
           )}
         </Panel>

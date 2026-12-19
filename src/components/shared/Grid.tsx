@@ -157,13 +157,13 @@ export function Grid({
             <B variant="outline" size="icon" aria-label="Колонки" title="Колонки" ref={columnsButton} aria-pressed={settings} onClick={() => show(!settings)}>
               <Columns3 />
             </B>
-            <B variant="outline" className="export-button" aria-label="Экспорт CSV" title={onExportJson?"CSV · строки таблицы, видимые колонки":"Экспорт CSV"} onClick={download}>
-              <Download /><span>Экспорт </span>CSV{onExportJson&&<small className="export-unit"> · строки</small>}
+            <B variant="outline" className="export-button" aria-label="Экспорт CSV" title={onExportJson?"CSV строки таблицы, видимые колонки":"Экспорт CSV"} onClick={download}>
+              <Download /><span>Экспорт </span>CSV{onExportJson&&<small className="export-unit"> строки</small>}
             </B>
             {onExportJson && (
-              <B variant="outline" className="export-button" aria-label="Экспорт JSON" title="JSON · результаты с позициями"
+              <B variant="outline" className="export-button" aria-label="Экспорт JSON" title="JSON результаты с позициями"
                 disabled={!table.getFilteredRowModel().rows.length} onClick={() => onExportJson(visibleRows())}>
-                <Download /><span>Экспорт </span>JSON<small className="export-unit"> · результаты</small>
+                <Download /><span>Экспорт </span>JSON<small className="export-unit"> результаты</small>
               </B>
             )}
             {actions}

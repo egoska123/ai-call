@@ -80,8 +80,8 @@ try{
  await input.press('Enter')
  if(!await input.isVisible())break
  }
- await p.getByText('«августе» · уточнить день и время',{exact:true}).waitFor()
- await p.getByText(/Итог · .*Проверить вручную/).waitFor()
+ await p.getByText('«августе» уточнить день и время',{exact:true}).waitFor()
+ await p.getByText(/Итог .*Проверить вручную/).waitFor()
  await go('/campaigns/new?step=1')
  const upload=p.locator('input[type=file]')
  await upload.setInputFiles({name:'empty.csv',mimeType:'text/csv',buffer:Buffer.from('Номер')})

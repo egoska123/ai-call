@@ -39,7 +39,7 @@ async function request(
       throw new VoiceApiError("Сервер отклонил параметры. Проверьте заполненные поля.");
     if (response.status === 404)
       throw new VoiceApiError("Ресурс не найден. Проверьте адрес API и идентификатор.");
-    throw new VoiceApiError("Ошибка сервера · HTTP " + response.status);
+    throw new VoiceApiError("Ошибка сервера HTTP " + response.status);
   }
   if (response.status === 204) return null;
   if (!response.headers.get("content-type")?.includes("json")) throw new VoiceApiError(unavailable);

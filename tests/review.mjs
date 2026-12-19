@@ -38,14 +38,14 @@ try{
  await sheet.getByText('Сохранить для уточнения').click()
  await p.keyboard.press('Escape')
  assert.equal(await query.inputValue(),'15500')
- await p.getByText('Требуют проверки · 1').click()
+ await p.getByText('Требуют проверки 1').click()
  await p.locator('tbody button').filter({hasText:'Уточнить'}).first().click()
  assert.equal(await cell(fixture.price).locator('input').inputValue(),'0')
  await cell(fixture.price).getByText(/Хотим 15500/).waitFor()
  await sheet.getByText(/15500 → 0/).waitFor()
  await sheet.getByText('Сохранить проверку').click()
  await p.keyboard.press('Escape')
- await p.getByText('Требуют проверки · 0').waitFor()
+ await p.getByText('Требуют проверки 0').waitFor()
  await p.evaluate(()=>{
  const d=JSON.parse(localStorage.getItem('agro-demo-v1'))
  d.calls.find(c=>c.id==='z1199').answer3='Теперь 115500 рублей'

@@ -22,7 +22,25 @@ interface Repository {
 export const repository: Repository = {
   load() {
     try {
-      const raw=localStorage.getItem(storage);return raw?migrate(JSON.parse(raw)):demo();
+      const raw=localStorage.getItem(storage);
+      if (!raw) return demo();
+      const db = migrate(JSON.parse(raw));
+      // Update only known generated names in existing demo workspaces.
+      const names = ["Закупка пшеницы Юг", "Подсолнечник 2026", "Кукуруза Поволжье",
+        "Ячмень Алтай", "Соя Черноземье", "Рапс Юг", "Пшеница Повторный контакт"];
+      for (const campaign of db.campaigns) {
+        if (!/^k[0-6]$/.test(campaign.id)) continue;
+        const name = names[Number(campaign.id.slice(1))];
+        const clean = (row?: Row | {name?: string}) => {
+          if (row?.name?.replace(" \u00b7 ", " ") === name) row.name = name;
+        };
+        clean(campaign);
+        clean(db.voice.drafts[campaign.id]);
+        for (const version of db.voice.versions) {
+          if (version.config.id === campaign.id) clean(version.config);
+        }
+      }
+      return db;
     } catch {
       return demo();
     }
@@ -73,7 +91,7 @@ export function update(d: DB, k: Key, r: Row): DB {
         target: item.id,
         kind: k,
         name:
-          (old.id ? "Изменено · " : "Создано · ") +
+          (old.id ? "Изменено " : "Создано ") +
           (item.name ||
             (
               { calls: "Звонок", telephony: "Телефония" } as Record<
@@ -82,7 +100,7 @@ export function update(d: DB, k: Key, r: Row): DB {
               >
             )[k] ||
             "") +
-          (item.status ? " · " + item.status : ""),
+          (item.status ? " " + item.status : ""),
       },
       ...d.history,
     ].slice(0, 500);
@@ -94,7 +112,7 @@ export function update(d: DB, k: Key, r: Row): DB {
         } as Partial<Record<Key, string>>
       )[k]
     : k === "campaigns" && old.status !== item.status
-      ? "Кампания · " + item.status
+      ? "Кампания " + item.status
       : "";
   if (name && d.settings[5].name === "Да")
     db.notifications = [

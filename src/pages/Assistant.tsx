@@ -71,7 +71,7 @@ function report(m: Row) {
     .sort((a, b) => b.count - a.count)[0];
   const text = unsupported
     ? "В деморежиме я отвечаю на вопросы об обзвоне, кампаниях и закупках. Выберите пример ниже."
-    : (campaign ? campaign.name + " · " : "") +
+    : (campaign ? campaign.name + " " : "") +
       "Завершено звонков: " +
       a.length +
       ". Успешно: " +
@@ -117,7 +117,7 @@ function Answer({ m }: { m: Row }) {
                   key={o.id}
                   k="opportunities"
                   id={o.id}
-                  label={o.product + " · " + o.volume + " т"}
+                  label={o.product + " " + o.volume + " т"}
                 />
               ))
           ) : (
@@ -301,7 +301,7 @@ export function Assistant() {
           <Sparkles size={19} /> AI-аналитик
         </h2>
         <p>
-          Демонстрационный режим ·{" "}
+          Демонстрационный режим {" "}
           {context && entity && entity !== "new"
             ? "Контекст текущей карточки"
             : "Данные CRM"}

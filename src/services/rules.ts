@@ -17,7 +17,7 @@ export function inspect(s:Scenario,c?:CampaignConfig){
  }
  if(start.length)walk(start[0].id)
  for(const n of s.nodes){
- const fail=(message:string)=>errors.push({id:n.id,message:n.name+' · '+message})
+ const fail=(message:string)=>errors.push({id:n.id,message:n.name+' '+message})
  const edges=s.edges.filter(e=>e.source===n.id)
  if(!visited.has(n.id))fail('Блок недостижим')
  if(!n.name.trim())fail('Укажите название')
@@ -111,7 +111,7 @@ export function callbackTime(intent:string,now:string){
    if(Number.isFinite(timestamp)&&new Date(timestamp).toISOString().slice(0,16)===exact)return {due:exact}
  }
  const month=monthMention(intent)
- return {issue:month?'«'+month+'» · уточнить день и время':'Уточнить дату и время'}
+ return {issue:month?'«'+month+'» уточнить день и время':'Уточнить дату и время'}
 }
 export function operationId(raw:string){
  try{
@@ -163,7 +163,7 @@ export function step(c:CampaignConfig,x:ScenarioExecution,n:ScenarioNode,answer:
  x.tools.push(call)
  applyResponse(tool,call,c,x,index)
  match=call.status>=400?'ошибка':'успех'
- question=(call.ms>1000?'Минуту, уточню данные. ':'')+(call.status===409?'Этот вариант уже недоступен. Уточним замену?':call.status>=400?'Не удалось получить ответ':tool.mode==='Запись'?'Демо · ID операции '+operationId(call.response):tool.name+' · '+call.status)}
+ question=(call.ms>1000?'Минуту, уточню данные. ':'')+(call.status===409?'Этот вариант уже недоступен. Уточним замену?':call.status>=400?'Не удалось получить ответ':tool.mode==='Запись'?'Демо ID операции '+operationId(call.response):tool.name+' '+call.status)}
  }
  if(n.type==='Знания')question=knowledge.find(t=>t.id===n.resource)?.content||question
  const source=String(x.path.length)

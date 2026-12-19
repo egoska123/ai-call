@@ -81,7 +81,7 @@ try {
   await p.getByRole("alert").filter({ hasText: "АТС не подтвердила" }).waitFor();
   failConnect = false;
   await button("Повторить").click();
-  await text("+79991111111 · +79992222222").waitFor();
+  await text("+79991111111 +79992222222").waitFor();
   await text("Управление активным звонком").click();
   await button("Завершить звонок Voximplant").click();
   await field("ID активного звонка на сервере").fill("tel-42");
@@ -130,7 +130,7 @@ try {
     assert.deepEqual(calls.at(-1).data, { delivery });
   }
   await p.reload();
-  await text("Доступно номеров Voximplant · 2").waitFor();
+  await text("Доступно номеров Voximplant 2").waitFor();
   assert.equal(await field("Исходящий номер").innerText(), "+79992222222");
   await go("/campaigns/k0?test=voice");
   assert.equal(await field("ID кампании на сервере").inputValue(), "service-42");

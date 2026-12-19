@@ -100,7 +100,7 @@ export function CampaignOverview({
   const reached = new Set(finished.map((a) => a.contact));
   const query = "?campaign=" + encodeURIComponent(campaign);
   return (
-    <> <small>Итоги за всё время · очередь и перезвоны на текущий момент</small><div className="campaign-overview">
+    <> <small>Итоги за всё время очередь и перезвоны на текущий момент</small><div className="campaign-overview">
       <div className="metric-grid">
         <MetricCard
           featured
@@ -108,7 +108,7 @@ export function CampaignOverview({
           value={calls.length}
           icon={PhoneCall}
           to={"/calls" + query}
-          hint={finished.length+" завершено · "+(calls.length-finished.length)+" в работе"}
+          hint={finished.length+" завершено "+(calls.length-finished.length)+" в работе"}
         />
         <MetricCard
           label="Обзвонено контактов"

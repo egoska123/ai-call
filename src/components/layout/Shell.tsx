@@ -49,7 +49,7 @@ function Layout({ children }: { children: ReactNode }) {
   const title = !id
     ? page[1]
     : path === "calls"
-      ? "Звонок · " + get(d.contacts, get(d.calls, id).contact).name
+      ? "Звонок " + get(d.contacts, get(d.calls, id).contact).name
       : path === "agents"
         ? id === "new"
           ? "Новый агент"

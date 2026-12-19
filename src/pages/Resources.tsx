@@ -19,7 +19,7 @@ export function Agents(){
  const [r,put]=useState<Row>(()=>id&&id!=='new'?get(d.agents,id):{id:uid(),name:'',voice:'Анна',lang:'ru-RU',speed:'1',status:'Готов',intro:'Добрый день! Удобно говорить?'})
  const campaigns=(a:Row)=>d.campaigns.filter(x=>x.agent===a.id&&active(x))
  const calls=(a:Row)=>d.calls.filter(x=>x.agent===a.id&&!x.live)
- const actions=(a:Row)=><div className="row"><Secondary on={()=>nav('/agents/'+a.id+'?test')}>Тестировать</Secondary><Secondary on={()=>nav('/agents/'+a.id)}>Настроить</Secondary><details><DisclosureSummary>Ещё</DisclosureSummary><div className="stack"><button onClick={()=>save('agents',{...a,id:uid(),name:a.name+' · копия',created:date()})}>Дублировать</button><button onClick={()=>save('agents',{id:a.id,archived:'1'})}>Архивировать</button></div></details></div>
+ const actions=(a:Row)=><div className="row"><Secondary on={()=>nav('/agents/'+a.id+'?test')}>Тестировать</Secondary><Secondary on={()=>nav('/agents/'+a.id)}>Настроить</Secondary><details><DisclosureSummary>Ещё</DisclosureSummary><div className="stack"><button onClick={()=>save('agents',{...a,id:uid(),name:a.name+' копия',created:date()})}>Дублировать</button><button onClick={()=>save('agents',{id:a.id,archived:'1'})}>Архивировать</button></div></details></div>
  const rows=d.agents.filter(a=>active(a)&&a.name.toLowerCase().includes(q.toLowerCase()))
  if(!id)return <><PageActions><Input placeholder="Поиск по имени" className="max-w-64" value={q} onChange={e=>input(e.target.value)}/><B asChild><Link to="new">Создать агента</Link></B></PageActions>
  <div className="cards agents">{rows.map(a=><article key={a.id}>
@@ -35,7 +35,7 @@ export function Agents(){
  <div className="agent-editor"><div className="stack"><article className="agent-profile"><Avatar agent={r}/>
  {tab===0&&<><div className="row">{portraits.map((url,i)=><button key={i} aria-label={'Аватар '+(i+1)} aria-pressed={!r.photo&&r.portrait===String(i)} onClick={()=>put({...r,portrait:String(i),photo:''})}><img className="avatar" alt="" src={url}/></button>)}</div>
  <label className="upload photo-upload">Загрузить фото<input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>150000||!/^image\/(png|jpeg|webp)$/.test(f.type))return toast.error('PNG, JPEG или WebP до 150 КБ');const reader=new FileReader();reader.onload=()=>put({...r,photo:String(reader.result)});reader.readAsDataURL(f)}}/></label></>}
- </article><article><h3>Связанные кампании · {campaigns(r).length}</h3>{campaigns(r).map(c=><Ref key={c.id} k="campaigns" id={c.id}/>)}</article></div>
+ </article><article><h3>Связанные кампании {campaigns(r).length}</h3>{campaigns(r).map(c=><Ref key={c.id} k="campaigns" id={c.id}/>)}</article></div>
  <article>{tab===0&&<><h2>Профиль</h2><Fields row={r} on={put} fields={{name:'Имя',role:'Должность',description:'Описание',intro:'Представление'}}/>
  <h2>Поведение</h2><Fields row={r} on={put} fields={{tone:'Тон',limits:'Ограничения',interrupt:['Перебивания',['Разрешены','Запрещены']],fallback:'Нестандартные вопросы',transfer:'Передача человеку'}}/>
  <small>Сценарий, справочники и правила задаются отдельно в каждой кампании.</small></>}
@@ -67,7 +67,7 @@ export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api
  {method:['HTTP-метод',['GET','POST','PUT','PATCH','DELETE']],url:'URL',query:'Query',headers:'Имена заголовков без значений',body:['Тело (демо)','textarea']},
  {auth:['Авторизация',['Нет','Bearer (макет)','API Key (макет)']]},
  {parameters:['Параметры и типы без авторизации','textarea']},
- {schema:'Схема ответа',response:['Ответ JSON','textarea'],mapping:'Сопоставление · Поле=ключ JSON'},
+ {schema:'Схема ответа',response:['Ответ JSON','textarea'],mapping:'Сопоставление Поле=ключ JSON'},
  {timeout:['Таймаут, мс','number'],ms:['Задержка, мс','number'],code:'HTTP-статус',error:'При ошибке'}
  ]
  const advanced=['query','headers','body','parameters','schema','response','mapping']
@@ -97,7 +97,7 @@ export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api
  {api&&<small className="tool-check" data-result={!a.lastTest?'none':a.lastTest.startsWith('Демо')?'success':'error'} title={a.lastTest||'Нет теста'}>
  {a.lastTest||'Нет теста'}</small>}
  </div>,a=>a.name],Тип:[a=>api?a.mode||'Чтение':a.type,a=>api?a.mode||'Чтение':a.type],Кампании:[a=>api?<ToolCampaigns campaigns={linked(a.id)}/>:linked(a.id).map(c=>c.name).join(', ')||'—',a=>linked(a.id).length],Версия:[a=>a.version||'1',a=>+(a.version||1)],Описание:'description',Обновлено:'updated'}}/>
- {id&&row.id&&<Panel side title={api?'API · симуляция':'Источник знаний'} close={()=>closeResource()}>
+ {id&&row.id&&<Panel side title={api?'API симуляция':'Источник знаний'} close={()=>closeResource()}>
  {api?<><p>Только демонстрационные значения. Не вводите секреты.</p><Switch items={['Основное','Запрос','Ответ и сопоставление','Тестирование']} value={tab} on={select}/>
  {tab===1&&names.length>0&&<article><h3>Передать данные контакта</h3>
  <Field label="Параметр запроса" value={param} on={setParam}/><Field label="Взять значение из" options={names} value={source} on={setSource}/>
@@ -105,9 +105,9 @@ export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api
  const pairs=JSON.parse(row.bindings||'{}')
  updateSettings({...row,bindings:JSON.stringify({...pairs,[param]:source})})
  }}>Добавить параметр</Secondary></article>}
- {tab===1&&Object.entries(JSON.parse(row.bindings||'{}') as Record<string,string>).map(([key,name])=><div key={key} className="line"><span>{key} ← {name}{campaignMode&&!names.includes(name)?' · поле отсутствует':''}</span><Secondary on={()=>{const pairs=JSON.parse(row.bindings);delete pairs[key];updateSettings({...row,bindings:JSON.stringify(pairs)})}}>Убрать</Secondary></div>)}
+ {tab===1&&Object.entries(JSON.parse(row.bindings||'{}') as Record<string,string>).map(([key,name])=><div key={key} className="line"><span>{key} ← {name}{campaignMode&&!names.includes(name)?' поле отсутствует':''}</span><Secondary on={()=>{const pairs=JSON.parse(row.bindings);delete pairs[key];updateSettings({...row,bindings:JSON.stringify(pairs)})}}>Убрать</Secondary></div>)}
  {tab===2&&<ResponseExample raw={row.response} on={response=>updateSettings({...row,response})}/>}
- {tab===2&&api&&campaignMode&&missing.length>0&&<p className="err">Нет полей в текущей схеме · {missing.join(', ')}. Исправьте сопоставление ниже.</p>}
+ {tab===2&&api&&campaignMode&&missing.length>0&&<p className="err">Нет полей в текущей схеме {missing.join(', ')}. Исправьте сопоставление ниже.</p>}
  {tab===2&&campaignMode&&<article><h3>Заполнить поле из ответа</h3>
  <Field label="Ключ из ответа" options={keys} value={path} on={choose}/>
  <Field label="Куда записать" options={[{id:'contact',name:'Общие данные контакта'},...groups]} value={group||'contact'} on={id=>{changeGroup(id==='contact'?'':id);pick('')}}/>
@@ -120,14 +120,14 @@ export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api
  <Secondary disabled={!keys.includes(path)||!names.includes(target)} on={()=>updateSettings({...row,mapping:[...(row.mapping||'').split(/[;\n]/).filter(l=>l.trim()&&l.split('=')[0].trim()!==target),target+'='+path].join(';')})}>Связать поля</Secondary></>}</article>}
  {tab===2&&links.map((l,i)=>{
  const g=groups.find(g=>g.id===l.group),field=g?.fields.find(f=>f.id===l.field)
- return <div key={i} className="line"><span>{g?.name||'Таблица'} · № {l.position} · {field?.name||(campaignMode?'Проверьте поле':'Поле кампании')} ← {l.path}</span>
+ return <div key={i} className="line"><span>{g?.name||'Таблица'} № {l.position} {field?.name||(campaignMode?'Проверьте поле':'Поле кампании')} ← {l.path}</span>
  <Secondary on={()=>updateSettings({...row,itemMapping:JSON.stringify(links.filter((_,j)=>i!==j))})}>Убрать связь</Secondary></div>
  })}
  {tab===2&&row.mapping&&<article><h3>Предпросмотр результата</h3>
  {row.mapping.split(/[;\n]/).filter(Boolean).map((line,i)=>{
  const [name,path]=line.split('=').map(v=>v.trim())
  const value=!badFormat&&path?path.split('.').reduce((a,k)=>a?.[k],JSON.parse(row.response||'{}')):undefined
- return <div key={i} className="line"><span>{name} ← {path} · {value===undefined?'Ключ не найден':String(value??'Неизвестно')}</span>
+ return <div key={i} className="line"><span>{name} ← {path} {value===undefined?'Ключ не найден':String(value??'Неизвестно')}</span>
  <Secondary on={()=>updateSettings({...row,mapping:row.mapping.split(/[;\n]/).filter(Boolean).filter((_,j)=>i!==j).join(';')})}>Убрать связь</Secondary></div>
  })}</article>}
  {[ [0],[1,2,3],[4],[5] ][tab].map(i=><div key={i} className="stack">
@@ -138,7 +138,7 @@ export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api
  <div hidden={tab!==3}><ApiTest key={row.id+revision} row={row} report={message=>mark({...lastTest,[row.id]:message})}/></div></>:<>
  <Fields row={row} on={put} fields={{name:'Название',description:'Описание',type:['Тип',['CSV','JSON','Markdown','FAQ','Текст','Каталог','Прайс-лист','Таблица','Справочник','Инструкции','Условия сотрудничества']],content:['Содержимое','textarea']}}/>
  <input type="file" accept=".csv,.md,.txt,.json" onChange={async e=>{const f=e.target.files?.[0];if(f&&f.size<=150000)put({...row,type:({csv:'CSV',md:'Markdown',json:'JSON'} as Record<string,string>)[f.name.split('.').pop()!.toLowerCase()]||'Текст',content:await f.text()});else toast.error('До 150 КБ')}}/>
- <Field label="Тест поиска" value={query} on={search}/>{query&&<b>{row.name||'Новый источник'} · {row.type}</b>}{query&&<pre>{row.content?.split('\n').filter(l=>l.toLowerCase().includes(query.toLowerCase())).join('\n')||'Ничего не найдено'}</pre>}
+ <Field label="Тест поиска" value={query} on={search}/>{query&&<b>{row.name||'Новый источник'} {row.type}</b>}{query&&<pre>{row.content?.split('\n').filter(l=>l.toLowerCase().includes(query.toLowerCase())).join('\n')||'Ничего не найдено'}</pre>}
  </>}
  {badFormat&&<p role="alert" className="err">Неверный формат JSON. Проверьте кавычки и скобки.</p>}
  {!!connections.length&&<p>Используется в кампаниях ниже. Активные версии сохранят прежние данные до следующего запуска.</p>}

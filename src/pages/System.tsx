@@ -72,7 +72,7 @@ export function Agents() {
                 <Badge s={a.status} />
               </div>
               <p>
-                {a.goal} · Голос {a.voice}
+                {a.goal} Голос {a.voice}
               </p>
               <Info
                 data={{
@@ -99,7 +99,7 @@ export function Agents() {
                     save("agents", {
                       ...a,
                       id: uid(),
-                      name: a.name + " · копия",
+                      name: a.name + " копия",
                       created: date(),
                     })
                   }
@@ -271,7 +271,7 @@ export function Agent() {
   const steps: Row[] = JSON.parse(a.scenario);
   return (
     <>
-      <PageActions desc={"AI-оператор · Сценарий v" + a.version} />
+      <PageActions desc={"AI-оператор Сценарий v" + a.version} />
       <Switch
         items={[
           "Основное",
@@ -289,7 +289,7 @@ export function Agent() {
         <Sequence key={tab} a={a} k={tab === 3 ? "scenario" : "fields"} />
       ) : tab === 6 ? (
         <article>
-          <h2>Тестовый диалог · демо</h2>
+          <h2>Тестовый диалог демо</h2>
           {steps[0]?.instruction}
           {msgs.map((s, i) => (
             <div key={i} className={"bubble " + (i % 2 ? "" : "reply")}>
@@ -411,7 +411,7 @@ export function Settings({ phone = false }: { phone?: boolean }) {
   const t = d.telephony[0];
   return phone ? (
     <>
-      <PageActions desc="Демонстрационный провайдер · без SIP-подключений" />
+      <PageActions desc="Демонстрационный провайдер без SIP-подключений" />
       <article>
         <Info
           data={{
