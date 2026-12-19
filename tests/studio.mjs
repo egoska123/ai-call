@@ -21,7 +21,13 @@ async function fits() {
 try {
   await go("/campaigns");
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-  await button("Приостановить симуляцию").click();
+  const pause = button("Приостановить симуляцию");
+  await pause.hover();
+  await page.getByRole("tooltip").waitFor();
+  const width = (await pause.boundingBox()).width;
+  await pause.click();
+  assert.equal((await button("Возобновить симуляцию").boundingBox()).width, width);
+  assert(await page.locator(".tile-ratio").first().evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 13));
   const rows = page.locator("tbody tr");
   const count = await rows.count();
   const active = page.locator(".status-tile").filter({ hasText: "Активные" });

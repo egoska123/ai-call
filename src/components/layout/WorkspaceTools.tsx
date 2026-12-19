@@ -1,3 +1,4 @@
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { useState } from "react";
 import { Moon, Sun, Search, ArrowUpRight, Users, AudioLines, Pause, Play } from "@/components/ui/icons";
 import { Input, Link, B, Panel } from "@/components/shared/common";
@@ -74,17 +75,21 @@ export function WorkspaceTools() {
   }
   return (
     <div className="workspace-tools">
-      <B
-        variant="ghost"
-        className="sim-control"
-        data-running={sim}
-        onClick={toggle}
-        title={simLabel}
-        aria-label={simLabel}
-      >
-        {sim ? <Pause /> : <Play />}
-        <span>{sim ? "Симуляция" : "На паузе"}</span>
-      </B>
+      <Tooltip delayDuration={250}>
+        <TooltipTrigger asChild>
+          <B
+            variant="outline"
+            className="sim-control"
+            data-running={sim}
+            onClick={toggle}
+            aria-label={simLabel}
+          >
+            {sim ? <Pause /> : <Play />}
+            <span>{sim ? "Симуляция" : "На паузе"}</span>
+          </B>
+        </TooltipTrigger>
+        <TooltipContent sideOffset={6}>{simLabel}</TooltipContent>
+      </Tooltip>
       <B
         size="icon"
         variant="secondary"
@@ -94,13 +99,7 @@ export function WorkspaceTools() {
       >
         <Search />
       </B>
-      <B
-        size="icon"
-        variant="secondary"
-        title={themeLabel}
-        aria-label={themeLabel}
-        onClick={changeTheme}
-      >
+      <B size="icon" variant="secondary" title={themeLabel} aria-label={themeLabel} onClick={changeTheme}>
         {light ? <Moon /> : <Sun />}
       </B>
       {open && <JumpTo close={() => show(false)} />}

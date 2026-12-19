@@ -292,10 +292,15 @@ body {
   stroke-width: 1.65;
 }
 .workspace-tools .sim-control {
-  font-size: 13px;
-  font-weight: 450;
-  color: var(--color-muted-foreground);
+  width: 126px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--color-foreground);
+  background: var(--surface-band);
+  border: 1px solid var(--border);
 }
+.workspace-tools .sim-control:hover {border-color: var(--link)}
+.workspace-tools .sim-control[data-running="false"] svg {color: var(--link)}
 .workspace-tools .sim-control svg {
   width: 14px;
   height: 14px;
@@ -384,6 +389,8 @@ body {
   }
   .workspace-tools .sim-control {
     padding: 6px;
+    width: 112px;
+    font-size: 13px;
   }
   .workspace-tools button {
     height: 36px;
@@ -481,14 +488,14 @@ body {
 }
 .tile-ratio {
   background: color-mix(in srgb, var(--tone) 21%, transparent);
-  color: color-mix(in srgb, var(--tone) 40%, black);
+  color: color-mix(in srgb, var(--tone) 31%, black);
   font-weight: 550;
   border-radius: 20px;
-  font-size: 12px;
+  font-size: 13px;
   padding: 2px 8px;
 }
 [data-theme="dark"] .tile-ratio {
-  color: var(--tone);
+  color: color-mix(in srgb, var(--tone) 73%, white);
   background: color-mix(in srgb, var(--tone) 13%, transparent);
 }
 .tile-wave {
@@ -539,8 +546,9 @@ body {
   padding-right: 32px;
 }
 .metric-card small {
-  font-size: 12px;
-  opacity: 0.76;
+  font-size: 13px;
+  color: inherit;
+  opacity: 0.9;
 }
 .metric-card strong {
   font-size: 32px;
@@ -830,7 +838,7 @@ body {
     display: none;
   }
   .tile-band {
-    font-size: 12px;
+    font-size: 13px;
   }
   .metric-name {
     padding-right: 0;
@@ -936,7 +944,8 @@ body {
   min-width: 88px;
 }
 .campaign-progress small {
-  font-size: 12px;
+  font-size: 13px;
+  color: var(--color-foreground);
 }
 .campaign-actions {
   display: grid;
