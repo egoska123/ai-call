@@ -41,6 +41,7 @@ try {
   await go("results?campaign=k0");
   async function checkLaneScroll() {
     const lane = p.locator(".lanes section").filter({ has: p.locator(".lane-contact:nth-child(10)") }).first();
+    assert(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
     const heights = await p.locator(".lanes h3").evaluateAll(headers => headers.map(h => h.clientHeight));
     assert.equal(new Set(heights).size, 1);
     const items = lane.locator(".lane-items");
@@ -64,6 +65,7 @@ try {
     assert(Math.abs((await header.boundingBox()).y - top) < 1);
     assert(await header.evaluate(el => getComputedStyle(el).backgroundColor.startsWith("rgb(")));
   }
+  await p.setViewportSize({width: 1366, height: 700});
   await checkLaneScroll();
   await p.getByRole("tab", { name: "Список" }).click();
   await checkListHeader();
