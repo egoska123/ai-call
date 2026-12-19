@@ -61,7 +61,7 @@ export function Agents(){
  </article></div>
  </>
 }
-function ToolCampaigns({campaigns}: {campaigns: Row[]}) {
+function LinkedCampaigns({campaigns}: {campaigns: Row[]}) {
  const [expanded,setExpanded]=useState(false)
  if(!campaigns.length)return <small>Нет кампаний</small>
  return <div className="tool-campaigns">
@@ -110,7 +110,7 @@ export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api
  <button className="ref" onClick={()=>open(a)}>{a.name}</button>
  {api&&<small className="tool-check" data-result={!a.lastTest?'none':a.lastTest.startsWith('Демо')?'success':'error'} title={a.lastTest||'Нет теста'}>
  {a.lastTest||'Нет теста'}</small>}
- </div>,a=>a.name],Тип:[a=>api?a.mode||'Чтение':a.type,a=>api?a.mode||'Чтение':a.type],Кампании:[a=>api?<ToolCampaigns campaigns={linked(a.id)}/>:linked(a.id).map(c=>c.name).join(', ')||'—',a=>linked(a.id).length],Версия:[a=>a.version||'1',a=>+(a.version||1)],Описание:'description',Обновлено:'updated'}}/>
+ </div>,a=>a.name],Тип:[a=>api?a.mode||'Чтение':a.type,a=>api?a.mode||'Чтение':a.type],Кампании:[a=><LinkedCampaigns campaigns={linked(a.id)}/>,a=>linked(a.id).length],Версия:[a=>a.version||'1',a=>+(a.version||1)],Описание:'description',Обновлено:'updated'}}/>
  {id&&row.id&&<Panel side title={api?'API симуляция':'Источник знаний'} close={()=>closeResource()}>
  {api?<><p>Только демонстрационные значения. Не вводите секреты.</p><Switch items={['Основное','Запрос','Ответ и сопоставление','Тестирование']} value={tab} on={select}/>
  {tab===1&&names.length>0&&<article><h3>Передать данные контакта</h3>
