@@ -1,3 +1,4 @@
+import {Select} from "@/components/shared/common"
 import { ArrowUp, ArrowDown, X } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { DisclosureSummary } from "@/components/ui/disclosure";
@@ -74,11 +75,25 @@ export function Rules({c,edit}:Props){
  <div className="stage-line stage-head" aria-hidden="true"><span>Название</span><span>Цвет</span><span>Действие</span><span>Порядок</span></div>
  {c.funnel.map((f,i)=>{
  const refs=c.rules.flatMap((rule,n)=>rule.actions.some(a=>a.kind==='Этап'&&a.value===f.id)?[n+1]:[])
+ const sources=refs.flatMap(n=>{
+   const actions=c.rules[n-1].actions
+   const target=actions.filter(a=>a.kind==='Этап').at(-1)
+   const next=actions.filter(a=>['Перезвон','Повтор','Проверка','Завершить'].includes(a.kind)).at(-1)
+   return target?.value===f.id&&next?['Правило № '+n+' · '+next.kind]:[]
+ })
+ const inherited=!f.action&&sources.length===1&&refs.length===1
  return <div className="stage-editor" key={f.id}>
  <div className="stage-line">
  <label className="v-field"><span>Название</span><textarea aria-label="Название" rows={1} value={f.name} onChange={e=>edit(()=>f.name=e.target.value)}/></label>
  <Field label="Цвет" type="color" value={f.color} on={v=>edit(()=>f.color=v)}/>
- <Field label="Действие" options={choices(['complete','schedule_date','retry','manager_review','callback_evening'])} value={f.action} on={v=>edit(()=>Object.assign(f,{action:v}))}/>
+ <div className="stage-action">
+   <label className="v-field"><span>Действие</span>
+     <Select label="Действие" clearLabel="Не задано" emptyText={inherited?sources[0]:'Не задано'}
+       opts={choices(['complete','schedule_date','retry','manager_review','callback_evening'])}
+       v={f.action} on={v=>edit(()=>Object.assign(f,{action:v||undefined}))}/>
+   </label>
+   {!inherited&&sources.map(source=><small key={source}>Приоритет при совпадении · {source}</small>)}
+ </div>
  <div className="row"><Button size="icon" variant="outline" aria-label="Поднять этап" disabled={!i} onClick={()=>move(c.funnel,i)}><ArrowUp/></Button><Button size="icon" variant="outline" aria-label="Опустить этап" disabled={i===c.funnel.length-1} onClick={()=>move(c.funnel,i+1)}><ArrowDown/></Button></div>
  </div>
  <details><DisclosureSummary>Условия и описание{f.final?' · Финал':''}</DisclosureSummary>

@@ -1357,7 +1357,15 @@ html { scrollbar-gutter: stable; }
 .v-field[data-invalid=true] :is(input,button) {border-color:var(--brand-red)}
 .stage-line {display:grid;grid-template-columns:minmax(0,1.4fr) 62px minmax(0,1fr) 96px;gap:12px;align-items:center}
 .stage-line > * {min-width:0}
-.stage-editor {padding:12px;background:var(--card);border-radius:14px;border:1px solid var(--border)}
+.stage-editor {
+  padding: 12px;
+  background: var(--surface-table);
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-foreground) 16%, transparent);
+}
+.stage-action small {display:block;margin-top:5px;overflow-wrap:anywhere}
+.stage-action button {width:100%;height:auto;min-height:38px;white-space:normal;text-align:left}
+.stage-action [data-slot="select-value"] {white-space:normal;display:block}
 .stage-head {padding-inline:13px;color:var(--muted-foreground);font-size:13px}
 .stage-editor details {margin-top:8px}
 .stage-editor textarea {field-sizing:content;width:100%;min-height:38px;resize:vertical;background:var(--background);border:1px solid var(--border);border-radius:10px;padding:8px 10px}

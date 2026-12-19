@@ -184,6 +184,7 @@ export function Select({
   on,
   required = false,
   clearLabel = label,
+  emptyText = label,
 }: {
   id?: string;
   label: string;
@@ -192,6 +193,7 @@ export function Select({
   on: (s: string) => void;
   required?: boolean;
   clearLabel?: string;
+  emptyText?: string;
 }) {
   // Forms and the queue refresh frequently. Mount option trees only while
   // interacting, including focus for Radix's closed-trigger typeahead.
@@ -216,11 +218,11 @@ export function Select({
       <SelectTrigger
         id={id}
         aria-label={label}
-        title={options.get(value) || label}
+        title={options.get(value) || emptyText}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
       >
-        <SelectValue placeholder={label}>{options.get(value) || label}</SelectValue>
+        <SelectValue placeholder={label}>{options.get(value) || emptyText}</SelectValue>
       </SelectTrigger>
       {(open || focused) && (
         <SelectContent aria-label={label}>
