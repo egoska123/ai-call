@@ -47,6 +47,16 @@ export function Agents(){
  </article></div>
  </>
 }
+function ToolCampaigns({campaigns}: {campaigns: Row[]}) {
+ const [expanded,setExpanded]=useState(false)
+ if(!campaigns.length)return <small>Нет кампаний</small>
+ return <div className="tool-campaigns">
+   {(expanded?campaigns:campaigns.slice(0,2)).map(c=><span key={c.id} title={c.name}>{c.name}</span>)}
+   {campaigns.length>2&&<button type="button" className="ref" aria-expanded={expanded}
+     onClick={()=>setExpanded(!expanded)}>{expanded?'Свернуть':'Ещё '+(campaigns.length-2)}</button>}
+ </div>
+}
+
 export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api?:boolean,names?:string[],groups?:RepeatableGroup[],campaignMode?:boolean}){
  const d=useDB(s=>s.d),[p,set]=useSearchParams(),k=api?'tools':'knowledge',rows=d.voice[k],id=p.get('resource'),[tab,select]=useState(0),[query,search]=useState('')
  const [r,put]=useState<Row>({id:''})
@@ -82,7 +92,11 @@ export function Resources({api=false,names=[],groups=[],campaignMode=false}:{api
  const [lastTest,mark]=useState<Record<string,string>>({})
  function updateSettings(value:Row){revise(n=>n+1);put(value);mark({...lastTest,[row.id]:''})}
 
- return <><Grid rows={rows} actions={<B onClick={()=>open({id:uid(),name:'',method:'GET',mode:'Чтение',timeout:'3000',response:'{}',type:'Текст'})}>{api?'Создать инструмент':'Добавить источник'}</B>} cols={{Название:[a=><button className="ref" onClick={()=>open(a)}>{a.name}</button>,a=>a.name],Тип:[a=>api?a.mode||'Чтение':a.type,a=>api?a.mode||'Чтение':a.type],Кампании:[a=>linked(a.id).map(c=>c.name).join(', ')||'—',a=>linked(a.id).length],Версия:[a=>a.version||'1',a=>+(a.version||1)],Описание:'description',Обновлено:'updated',...api?{Тест:[(a:Row)=>a.lastTest||'Нет теста'] as [(a:Row)=>string]}:{}}}/>
+ return <><Grid rows={rows} hidden={api?["Описание","Обновлено"]:[]} actions={<B onClick={()=>open({id:uid(),name:'',method:'GET',mode:'Чтение',timeout:'3000',response:'{}',type:'Текст'})}>{api?'Создать инструмент':'Добавить источник'}</B>} cols={{Название:[a=><div className="resource-name">
+ <button className="ref" onClick={()=>open(a)}>{a.name}</button>
+ {api&&<small className="tool-check" data-result={!a.lastTest?'none':a.lastTest.startsWith('Демо')?'success':'error'} title={a.lastTest||'Нет теста'}>
+ {a.lastTest||'Нет теста'}</small>}
+ </div>,a=>a.name],Тип:[a=>api?a.mode||'Чтение':a.type,a=>api?a.mode||'Чтение':a.type],Кампании:[a=>api?<ToolCampaigns campaigns={linked(a.id)}/>:linked(a.id).map(c=>c.name).join(', ')||'—',a=>linked(a.id).length],Версия:[a=>a.version||'1',a=>+(a.version||1)],Описание:'description',Обновлено:'updated'}}/>
  {id&&row.id&&<Panel side title={api?'API · симуляция':'Источник знаний'} close={()=>closeResource()}>
  {api?<><p>Только демонстрационные значения. Не вводите секреты.</p><Switch items={['Основное','Запрос','Ответ и сопоставление','Тестирование']} value={tab} on={select}/>
  {tab===1&&names.length>0&&<article><h3>Передать данные контакта</h3>

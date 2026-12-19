@@ -1494,3 +1494,25 @@ main:has(.result-view > .lanes),
 @media (max-width: 360px) {
   .wizard[data-step="0"] > .stack > .line:last-child button { flex: 1 0 100%; }
 }
+
+.resource-name, .tool-campaigns {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.resource-name button {text-align: left}
+.tool-campaigns {font-size: 13px}
+.tool-check {font-size: 13px; color: var(--muted-foreground)}
+.tool-check::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tool-check[data-result=success]::before {background: #26ae79}
+.tool-check[data-result=error]::before {background: #ef5454}
