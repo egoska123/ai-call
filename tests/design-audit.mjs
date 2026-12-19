@@ -54,7 +54,17 @@ try {
     assert(last.y >= top + (await header.boundingBox()).height);
     assert(await p.locator(".lanes").evaluate(el => el.scrollHeight <= el.clientHeight + 1));
   }
+  async function checkListHeader() {
+    const lane = p.locator(".lane-list section:has(.lane-contact:nth-child(10))").first();
+    await lane.locator(".lane-contact").nth(4).evaluate(el => el.scrollIntoView());
+    const top = await p.locator(".top").evaluate(el => Math.max(0, el.getBoundingClientRect().bottom));
+    const header = lane.locator("h3");
+    assert(Math.abs((await header.boundingBox()).y - top) < 1);
+    assert(await header.evaluate(el => getComputedStyle(el).backgroundColor.startsWith("rgb(")));
+  }
   await checkLaneScroll();
+  await p.getByRole("tab", { name: "Список" }).click();
+  await checkListHeader();
   for (const width of [390, 320]) {
     await p.setViewportSize({ width, height: 844 });
     await go("campaigns");
@@ -71,6 +81,7 @@ try {
     assert.deepEqual((await p.locator("th").allTextContents()).slice(0, 2), ["Контакт", "Соединение"]);
     await go("results?campaign=k0");
     await p.locator(".lane-list").waitFor();
+    await checkListHeader();
     await choose(p.getByLabel("Этап воронки"), 1);
     assert.equal(await p.locator(".lane-list section").count(), 1);
     await p.getByRole("tab", { name: "Доска" }).click();

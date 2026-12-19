@@ -1409,10 +1409,17 @@ html { scrollbar-gutter: stable; }
 .lanes .lane-items > small {padding: 6px}
 .lane-contact:focus-visible {outline: 2px solid var(--link);outline-offset: 2px}
 .lane-contact > small {font-variant-numeric: tabular-nums;color:var(--muted-foreground)}
-.result-view :is(.lanes,.lane-list) h3 {display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:14px 6px;position:sticky;top:0;background:var(--muted);z-index:1}
+.result-view :is(.lanes,.lane-list) h3 {display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:14px 6px;position:sticky;top:0;background:var(--surface-band);z-index:1}
 .result-view :is(.lanes,.lane-list) h3 b {flex:none;white-space:nowrap;border-radius:8px;padding:3px 8px;background:var(--background)}
-.lane-list section {display:grid;gap:6px;border-top:3px solid;border-radius:12px;background:var(--muted);padding:0 8px 8px;margin-bottom:14px}
-.result-view .lane-list h3 {top:var(--bar-height)}
+.lane-list section {display:grid;gap:6px;border-top:3px solid;border-radius:12px;background:var(--surface-band);padding:0 8px 8px;margin-bottom:14px}
+.result-view .lane-list h3 {
+  top: var(--bar-height);
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width:960px) {
+  .result-view .lane-list h3 { top: 0 }
+}
+.lane-list .lane-contact {background:var(--surface-table)}
 .lane-contact {display:grid;flex-shrink:0;font-size:15px;gap:3px;text-align:left;overflow-wrap:anywhere;background:var(--card);border-radius:12px;padding:12px;border:1px solid var(--border)}
 .lane-contact:hover {border-color:var(--ring)}
 .lane-contact span {font-size:13px;color:var(--link);margin-top:3px}
