@@ -48,6 +48,33 @@ export function Schema({c,edit}:Props){
  <Secondary on={()=>edit(()=>c.schema.groups.push({id:uid(),name:'Таблица',fields:[field()]}))}>Добавить таблицу позиций</Secondary>
  <details><DisclosureSummary>Пример и структура JSON</DisclosureSummary><pre>{JSON.stringify({...example(c.schema.fields),...Object.fromEntries(c.schema.groups.map(g=>[g.name,[example(g.fields)]]))},null,2)}</pre><pre>{JSON.stringify(c.schema,null,2)}</pre></details></>
 }
+function StageColor({value,onChange}:{value:string;onChange:(hex:string)=>void}) {
+ const [draft,setDraft]=useState<string|null>(null)
+ const hex=value.replace(/^#/,'').toUpperCase()
+ function commit(){
+   if(draft && /^[0-9A-F]{6}$/.test(draft) && draft!==hex) onChange('#'+draft)
+   setDraft(null)
+ }
+ return <div className="v-field">
+   <span>Цвет</span>
+   <div className="stage-color">
+     <input type="color" aria-label="Цвет" title="Выбрать цвет" value={value}
+       onChange={e=>onChange(e.target.value)}/>
+     <input type="text" aria-label="HEX-код цвета" title="HEX-код цвета" spellCheck={false}
+       value={draft??hex} onFocus={e=>e.target.select()}
+       onChange={e=>{
+         const next=e.target.value.trim().replace(/^#/,'').toUpperCase()
+         if(/^[0-9A-F]{0,6}$/.test(next))setDraft(next)
+       }}
+       onBlur={commit}
+       onKeyDown={e=>{
+         if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}
+         if(e.key==='Escape'){e.preventDefault();setDraft(null);e.currentTarget.select()}
+       }}/>
+   </div>
+ </div>
+}
+
 export function Rules({c,edit}:Props){
  const tools=useDB(d=>d.d.voice.tools),[intent,set]=useState('')
  function move<T>(a:T[],i:number){edit(()=>{const t=a[i];a[i]=a[i-1];a[i-1]=t})}
@@ -85,7 +112,7 @@ export function Rules({c,edit}:Props){
  return <div className="stage-editor" key={f.id}>
  <div className="stage-line">
  <label className="v-field"><span>Название</span><textarea aria-label="Название" rows={1} value={f.name} onChange={e=>edit(()=>f.name=e.target.value)}/></label>
- <Field label="Цвет" type="color" value={f.color} on={v=>edit(()=>f.color=v)}/>
+ <StageColor value={f.color} onChange={v=>edit(()=>f.color=v)}/>
  <div className="stage-action">
    <label className="v-field"><span>Действие</span>
      <Select label="Действие" clearLabel="Не задано" emptyText={inherited?sources[0]:'Не задано'}
