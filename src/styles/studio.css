@@ -1480,3 +1480,17 @@ main:has(.result-view > .lanes),
 .lane-contact:hover {border-color:var(--ring)}
 .lane-contact span {font-size:13px;color:var(--link);margin-top:3px}
 @media(max-width:1150px){.grid-commands .export-unit{display:none}}
+
+.workspace .wizard[data-step="0"] > .stack {
+  width: 100%;
+  max-width: 800px;
+}
+.workspace .wizard[data-step="0"] > .stack > .line:last-child {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 360px) {
+  .wizard[data-step="0"] > .stack > .line:last-child button { flex: 1 0 100%; }
+}
