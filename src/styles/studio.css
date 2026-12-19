@@ -1559,3 +1559,28 @@ main:has(.result-view > .lanes),
   padding: 0;
   outline: none;
 }
+
+.wizard > nav button[data-complete=true] span {
+  color: #146c46;
+  background: #d5f6e5;
+}
+.wizard .info[data-complete=true] small {color:#146c46}
+[data-theme=dark] .wizard > nav button[data-complete=true] span {
+  background: #173b31;
+  color: var(--brand-mint);
+}
+[data-theme=dark] .wizard .info[data-complete=true] small {color:var(--brand-mint)}
+.simulation-turn {
+  display:grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-table);
+  overflow-wrap:anywhere;
+  font-size:14px;
+}
+.simulation-turn span {color:var(--link)}
+@media(max-width:680px){
+  .simulation-turn {grid-template-columns:1fr;gap:5px}
+}
