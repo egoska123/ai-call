@@ -41,6 +41,8 @@ try {
   await go("results?campaign=k0");
   async function checkLaneScroll() {
     const lane = p.locator(".lanes section").filter({ has: p.locator(".lane-contact:nth-child(10)") }).first();
+    const heights = await p.locator(".lanes h3").evaluateAll(headers => headers.map(h => h.clientHeight));
+    assert.equal(new Set(heights).size, 1);
     const items = lane.locator(".lane-items");
     await items.scrollIntoViewIfNeeded();
     const header = lane.locator("h3");

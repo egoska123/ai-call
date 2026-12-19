@@ -166,24 +166,6 @@ pre {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
-.lanes {
-  display: flex;
-  gap: 14px;
-  overflow-x: auto;
-  align-items: start;
-  padding-bottom: 20px;
-}
-.lanes section {
-  flex: 1 0 min(240px, 88%);
-  background: var(--color-muted);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 12px;
-  border-top: 3px solid;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 [data-slot="table-cell"] {
   padding: 12px 10px;
 }

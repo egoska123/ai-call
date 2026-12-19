@@ -176,8 +176,8 @@ export function Results(){
  }}>Дальше <ArrowRight/></B>}
  </div>
  <div ref={board} className={listMode?"lane-list":"lanes"}>{lanes.filter(f=>!listMode||(lane==='all'&&f.items.length>0)||lane===f.key).map(f=>
- <section key={f.key} style={{borderTopColor:f.color}}>
- <h3><span>{f.name}</span><b>{f.items.length}</b></h3>
+ <section key={f.key} data-empty={!f.items.length} style={listMode?{borderTopColor:f.color}:undefined}>
+ <h3>{!listMode&&<i aria-hidden="true" style={{backgroundColor:f.color}}/>}<span>{f.name}</span><b>{f.items.length}</b></h3>
  <div className="lane-items">
  {!f.items.length&&<small>Нет контактов</small>}
  {f.items.map(a=>{
